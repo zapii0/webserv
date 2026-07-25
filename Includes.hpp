@@ -1,4 +1,4 @@
-#infdef INCLUDES_HPP
+#ifndef INCLUDES_HPP
 #define INCLUDES_HPP
 
 #include <string>
