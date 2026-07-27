@@ -66,3 +66,30 @@ DESCRIPTION: Main context structure/class holding all state, buffers, and reques
   Description: Returns the PID of the CGI child process.
 - setCgiPid(pid_t pid) -> void
   Description: Stores the PID of the spawned CGI child process.
+
+  [Start metody GET]
+ └── Otrzymujesz ClientContext z załadowaną ścieżką (ctx->path)
+      │
+      ├── 1. Połączenie ścieżki z katalogiem publicznym (Root + path)
+      │
+      ├── 2. Próba otwarcia pliku: open(full_path, O_RDONLY)
+      │    │
+      │    ├── [❌ BŁĄD / open() zwraca -1]
+      │    │    ├── ctx->status_code = 404 (lub 403)
+      │    │    └── Ładowanie strony błędu (np. plik 404.html) do ctx->response_body
+      │    │
+      │    └── [✔ SUKCES / deskryptor >= 0]
+      │         ├── ctx->status_code = 200
+      │         │
+      │         ├── 3. Wyciąganie rozszerzenia pliku (szukanie ostatniej kropki)
+      │         │    └── Sprawdzenie rozszerzenia w mapie MIME (np. .html -> "text/html")
+      │         │
+      │         ├── 4. Odczyt zawartości pliku
+      │         │    ├── Pętla z funkcją read() do ctx->response_body
+      │         │    └── close(fd) – zamknięcie pliku od razu po odczycie
+      │         │
+      │         └── 5. Składanie nagłówków odpowiedzi
+      │              ├── Content-Type (pobrany z mapy)
+      │              └── Content-Length (rozmiar wczytanego pliku)
+      │
+      └── [Koniec metody GET – dane gotowe w ClientContext do wysłania]

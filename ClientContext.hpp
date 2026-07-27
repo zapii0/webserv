@@ -1,13 +1,21 @@
-#infdef CLIENT_CONTEXT_HPP
-#define CLIENT_CONTEXT_HPP
+#ifndef CLIENTCONTEXT_HPP
+#define CLIENTCONTEXT_HPP
 
-#include <Includes.hpp>
+#include "Includes.hpp"
+#include "Methods.hpp"
+enum ClientState {
+    READING_HEADERS,
+    READING_BODY,
+    PROCESSING,
+    WRITING_RESPONSE,
+    FINISHED
+};
 
-Class ClientContext {
+class ClientContext {
     private:
         int         _client_fd;
         ClientState _state;
-        size_t      _bytes_send;
+        size_t      _bytes_sent;
         pid_t       _cgi_pid;
         bool        _is_cgi;
     public:
@@ -53,6 +61,6 @@ Class ClientContext {
 
         pid_t getCgiPid() const { return _cgi_pid; }
         void setCgiPid(pid_t pid) { _cgi_pid = pid; }
-}
+};
 
 #endif
