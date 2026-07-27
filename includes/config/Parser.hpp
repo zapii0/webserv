@@ -11,16 +11,16 @@
 struct LocationConfig
 {
 	std::string path; // ścieżka do danego pliku
-	std::string root; // folder dla tej lokalizacji
 	std::string default_file; // nazwa pliku
 	std::vector<std::string> allowed_methods; // metody
 	bool autoindex;
+	int return_code;
 	std::string return_url; // gdy ma przenieść do kompletnie innej strony
 
 	std::string cgi_ext;
 	std::string cgi_path;
 
-	LocationConfig() : autoindex(false) {} // konstruktor domyślny
+	LocationConfig() : autoindex(false), return_code(0) {}// konstruktor domyślny
 };
 
 // struktura na przechowywanie pojedynczego servera
@@ -43,6 +43,7 @@ class Parser
 		std::string _filepath;
 		std::string trim(const std::string &str);
 		void parseServerBlock(std::ifstream &file, ServerConfig &server);
+		void parseLocationBlock(std::ifstream &file, LocationConfig &location);
 
 	public:
 		Parser(const std::string &filepath); // ścieżka do pliku conf

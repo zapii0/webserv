@@ -4,6 +4,7 @@ Parser::Parser(const std::string &filepath) : _filepath(filepath) {}
 
 Parser::~Parser() {}
 
+// funkcja usuwająca białe znaki na początku i na końcu stringa
 std::string Parser::trim(const std::string &str)
 {
 	int first_index = str.find_first_not_of(" \t\r\n");
@@ -13,7 +14,92 @@ std::string Parser::trim(const std::string &str)
 
 	return str.substr(first_index, (last_index - first_index + 1));
 }
+// funkcja parsująca jeden blok server z pliku konfiguracyjnego
+void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
+{
+	std::string line;
+	while (std::getline(file, line))
+	{
+		line = trim(line);
+		if (line.empty())
+			continue;
 
+		if (line == "}") // jak dojdzie do końca server{}
+			break;
+
+		std::string word;
+		size_t space = line.find(' ');
+		if (space != std::string::npos)
+			word = line.substr(0, space);
+		else
+			word = line;
+
+		if (word == "default")
+		{
+			std::string new_str = line.substr(space + 1);
+			location.default_file = trim(new_str);
+		}
+		else if (word == "allowed_methods")
+		{
+			std::string new_str = line.substr(space + 1);
+			new_str = trim(new_str);
+			while (!new_str.empty())
+			{
+				size_t space = new_str.find(' ');
+				std::string one_method;
+				if (space != std::string::npos)
+				{
+					one_method = new_str.substr(0, space);
+					new_str = new_str.substr(space + 1);
+					new_str = trim(new_str);
+				}
+				else // ostatnia metoda
+				{
+					one_method = new_str;
+					new_str.clear();
+				}
+				if (!one_method.empty())
+					location.allowed_methods.push_back(one_method);
+			}
+		}
+		else if (word == "autoindex")
+		{
+			std::string new_str = line.substr(space + 1);
+			new_str = trim(new_str);
+			if (new_str == "off")
+				continue;
+			else if (new_str == "on")
+				location.autoindex = true;
+			std::cout << new_str << "\n";
+		}
+		else if (word == "return")
+		{
+			std::string new_str = line.substr(space + 1);
+			new_str = trim(new_str);
+			size_t space = new_str.find(' ');
+			if (space != std::string::npos)
+			{
+				std::string code = new_str.substr(0, space);
+				location.return_code = atoi(code.c_str());
+
+				std::string url_str = new_str.substr(space + 1);
+				url_str = trim(url_str);
+				location.return_url = url_str;
+			}
+		}
+		else if (word == "cgi")
+		{
+			std::string new_str = line.substr(space + 1);
+			new_str = trim(new_str);
+			size_t space = new_str.find(' ');
+			location.cgi_ext = new_str.substr(0, space);
+			std::string cgi_path = new_str.substr(space + 1);
+			location.cgi_path = trim(cgi_path);
+		}
+	}
+}
+
+// funkcja parsująca jeden blok location z bloku server z pliku konfiguracyjnego
 void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 {
 	std::string line;
@@ -37,6 +123,8 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		if (word == "server_name")
 		{
 			std::string new_word = line.substr(space + 1);
+			if (!new_word.empty() && new_word.back() == ';')
+				new_word.pop_back();
 			server.server_name = trim(new_word);
 		}
 		else if (word == "listen")
@@ -47,6 +135,8 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		else if (word == "host")
 		{
 			std::string new_word = line.substr(space + 1);
+			if (!new_word.empty() && new_word.back() == ';')
+				new_word.pop_back();
 			server.host = trim(new_word);
 		}
 		else if (word == "client_max_body_size")
@@ -57,6 +147,8 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		else if (word == "root")
 		{
 			std::string new_word = line.substr(space + 1);
+			if (!new_word.empty() && new_word.back() == ';')
+				new_word.pop_back();
 			server.root = trim(new_word);
 		}
 		else if (word == "error_page")
@@ -69,24 +161,24 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				std::string file_path = new_word.substr(next_space + 1);
 				std::string trimmed_path = trim(file_path);
 				if (!trimmed_path.empty() && trimmed_path[trimmed_path.size() - 1] == ';')
-					trimmed_path.erase(trimmed_path.size() - 1); // usuwanięcie średnika
+					trimmed_path.erase(trimmed_path.size() - 1); // usunięcie średnika
 
 				server.error_pages[code] = trimmed_path;
 			}
 		}
 		else if (word == "location")
 		{
-			std::string new_word = line.substr(space + 1);
-			size_t path_space = new_word.find(' ');
-			std::string path;
-			if (path_space != std::string::npos)
-				path = new_word.substr(0, path_space);
-			else
-				path = new_word; // jeżeli nie ma spacji - ścieżka
-			if (!path.empty() && path[path.length() - 1] == '{') // jeszcze mogła być klamra
-				path = path.substr(0, path.length() - 1);
-			path = trim(path);
-			// tu będzie odsyłać do funkcji która będzie wpisywać informacje do location
+			std::string path = trim(line.substr(space + 1));
+
+			if (!path.empty() && path[path.length() - 1] == '{')
+				path = trim(path.substr(0, path.length() - 1));
+			if (path.empty())
+				path = "/";
+
+			LocationConfig location;
+			location.path = path;
+			parseLocationBlock(file, location);
+			server.locations.push_back(location);
 		}
 	}
 }

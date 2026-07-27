@@ -34,6 +34,23 @@ int main(int argc, char **argv)
 			}
 			std::cout << "  Locations count: " << servers[i].locations.size() << std::endl;
 			std::cout << "-----------------------------------" << std::endl;
+			
+			std::cout << "  Locations (" << servers[i].locations.size() << "):" << std::endl;
+				for (size_t j = 0; j < servers[i].locations.size(); ++j) {
+					const LocationConfig& loc = servers[i].locations[j];
+					std::cout << "    --- Location [" << loc.path << "]" << std::endl;
+					std::cout << "        Default file: " << loc.default_file << std::endl;
+					std::cout << "        Autoindex: " << (loc.autoindex ? "on" : "off") << std::endl;
+					std::cout << "        Return code: " << loc.return_code << std::endl;
+					std::cout << "        Return URL: " << loc.return_url << std::endl;
+					std::cout << "        CGI: ext=" << loc.cgi_ext << ", path=" << loc.cgi_path << std::endl;
+					
+					std::cout << "        Allowed methods: ";
+					for (size_t k = 0; k < loc.allowed_methods.size(); ++k) {
+						std::cout << loc.allowed_methods[k] << " ";
+					}
+					std::cout << std::endl;
+				}
 		}
 	}
 	catch (const std::exception &e)
