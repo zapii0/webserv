@@ -3,7 +3,7 @@
 int main(void)
 {
     ClientContext ctx(5);
-    ctx.path = "/";
+    ctx.path = "dupa.html";
     
     GetMethod(ctx);
     return 0;
@@ -14,16 +14,48 @@ void    GetMethod(ClientContext& ctx) {
     FileCheck(full_path, ctx);
     if (ctx.status_code == 200)
         OpenAndReadingFile(full_path, ctx);
-    else
+    else{
+        std::cout << ctx.response_body << "\n" << ctx.status_code << "\n" << full_path;
         return ;
+    }
+
     std::cout << ctx.response_body << "\n" << ctx.status_code << "\n" << full_path;
 }
 
-//Root + Path = full path etc. (/public + /index.html = /public/index.html)
+//Function that takes type of file eg:(.html) and convert it to the output given for browser to identify send code
+std::string MimeTypeSetter(std::string &full_path) {
+    size_t dotIndex = full_path.find_last_not_of(".");
+    if (dotIndex)
+        return ("text/plain"); //deafult
+    std::string type = full_path.substr(dotIndex);
+
+    static std::map<std::string, std::string> mime_map;
+    if (mime_map.empty())// map of types
+    {
+        mime_map[".html"] = "text/html";
+        mime_map[".htm"] = "text/html";
+        mime_map[".css"] = "text/css";
+        mime_map[".js"] = "application/javascript";
+        mime_map[".json"] = "application/json";
+        mime_map[".png"] = "image/png";
+        mime_map[".jpg"] = "image/jpeg";
+        mime_map[".jpeg"] = "image/jpeg";
+        mime_map[".gif"] = "image/gif";
+        mime_map[".ico"] = "image/x-icon";
+        mime_map[".txt"] = "text/plain";
+    }
+    std::map<std::string, std::string>::iterator it = mime_map.find(type);
+    if (it != mime_map.end())
+        return (it->second);
+    return ("text/plain");
+}
+
+
+//Root + Path = full path eg: (/public + /index.html = /public/index.html)
 std::string RootPathJoin(std::string path) {
     std::string joinedString;
 
-    if (path == "/")
+    if (path == "/" || path == "")
     {
         joinedString = DEFAULT_ROOT + "/index.html";
         return (joinedString);
