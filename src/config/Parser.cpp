@@ -4,6 +4,15 @@ Parser::Parser(const std::string &filepath) : _filepath(filepath) {}
 
 Parser::~Parser() {}
 
+// funkcja sprawdzająca czy plik config na pewno ma rozszerzenie .conf
+std::string Parser::isConfigFile(std::string &path)
+{
+	if (path.find(".conf") != std::string::npos)
+		return path;
+
+	throw std::runtime_error("file '" + path + "' is not a config file.");
+}
+
 // funkcja usuwająca białe znaki na początku i na końcu stringa
 std::string Parser::trim(const std::string &str)
 {
@@ -70,7 +79,6 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 				continue;
 			else if (new_str == "on")
 				location.autoindex = true;
-			std::cout << new_str << "\n";
 		}
 		else if (word == "return")
 		{
@@ -122,7 +130,11 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 
 		if (word == "server_name")
 		{
-			std::string new_word = line.substr(space + 1);
+			std::string new_word;
+			if (space != std::string::npos)
+				new_word = line.substr(space + 1);
+			else
+				new_word = "";
 			if (!new_word.empty() && new_word.back() == ';')
 				new_word.pop_back();
 			server.server_name = trim(new_word);
@@ -134,7 +146,11 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		}
 		else if (word == "host")
 		{
-			std::string new_word = line.substr(space + 1);
+			std::string new_word;
+			if (space != std::string::npos)
+				new_word = line.substr(space + 1);
+			else
+				new_word = "";
 			if (!new_word.empty() && new_word.back() == ';')
 				new_word.pop_back();
 			server.host = trim(new_word);
@@ -146,7 +162,11 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		}
 		else if (word == "root")
 		{
-			std::string new_word = line.substr(space + 1);
+			std::string new_word;
+			if (space != std::string::npos)
+				new_word = line.substr(space + 1);
+			else
+				new_word = "";
 			if (!new_word.empty() && new_word.back() == ';')
 				new_word.pop_back();
 			server.root = trim(new_word);
@@ -188,10 +208,12 @@ std::vector<ServerConfig> Parser::parse()
 	std::vector<ServerConfig> servers;
 	std::ifstream file(_filepath.c_str());
 
+	isConfigFile(_filepath);
 	if (!file.is_open())
 	{
-		throw std::runtime_error("Error: Could not open configuration file: " + _filepath);
+		throw std::runtime_error("Could not open configuration file: " + _filepath);
 	}
+
 	std::string line;
 	while (std::getline(file, line))
 	{
@@ -205,6 +227,7 @@ std::vector<ServerConfig> Parser::parse()
 			servers.push_back(server);
 		}
 	}
+	validateConf(servers);
 	file.close();
 	return servers;
 }

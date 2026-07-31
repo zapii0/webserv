@@ -49,7 +49,9 @@ class Parser
 		Parser(const std::string &filepath); // ścieżka do pliku conf
 		~Parser();
 
+		std::string isConfigFile(std::string &path);
 		std::vector<ServerConfig> parse(); // zwraca listę serverów z pliku conf
+		void validateConf(const std::vector<ServerConfig> &servers);
 };
 
 #endif
