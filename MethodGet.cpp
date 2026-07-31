@@ -1,11 +1,16 @@
 #include "ClientContext.hpp"
+#include <sstream>
 
 int main(void)
 {
     ClientContext ctx(5);
-    ctx.path = "dupa.html";
+    ctx.path = ""; // to test put here any file from /public eg: "/test.html";. if u want to test deafult put here "" or "/"
     
     GetMethod(ctx);
+    //debug
+    std::cout << "response header: " << ctx.response_headers << std::endl;
+    std::cout << "response body: " << ctx.response_body << std::endl;
+    std::cout << "status code: " << ctx.status_code << std::endl;
     return 0;
 }
 
@@ -18,14 +23,24 @@ void    GetMethod(ClientContext& ctx) {
         std::cout << ctx.response_body << "\n" << ctx.status_code << "\n" << full_path;
         return ;
     }
+    std::string mimeType = MimeTypeSetter(full_path);
+    std::cout << "Mimetype: " << mimeType << std::endl;
 
-    std::cout << ctx.response_body << "\n" << ctx.status_code << "\n" << full_path;
+    std::stringstream ss;
+    ss << ctx.response_body.size();
+    //http protocol  update
+    ctx.response_headers = "HTTP/1.1 200 OK\r\n";
+    ctx.response_headers += "Content-Type: " + mimeType + "\r\n";
+    ctx.response_headers += "Content-Length: " + ss.str() + "\r\n";
+    ctx.response_headers += "\r\n";
+
+    std::cout << "Full Path: " << full_path << std::endl;
 }
 
 //Function that takes type of file eg:(.html) and convert it to the output given for browser to identify send code
 std::string MimeTypeSetter(std::string &full_path) {
-    size_t dotIndex = full_path.find_last_not_of(".");
-    if (dotIndex)
+    size_t dotIndex = full_path.find_last_of(".");
+    if (dotIndex == std::string::npos)
         return ("text/plain"); //deafult
     std::string type = full_path.substr(dotIndex);
 
@@ -102,7 +117,7 @@ void    OpenAndReadingFile(std::string full_path, ClientContext &ctx) {
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0)
     {
         ctx.response_body.append(buffer, bytes_read);
-        std::cout << buffer;
+        std::cout << "file: " << buffer << std::endl;
     }
     close(fd);
     if (bytes_read == -1)
@@ -113,3 +128,7 @@ void    OpenAndReadingFile(std::string full_path, ClientContext &ctx) {
     }
     ctx.status_code = 200;
 }
+//to do
+//path travelsal
+//server config and error pages
+//root + path from server config
