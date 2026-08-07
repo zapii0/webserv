@@ -81,6 +81,9 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 				continue;
 			else if (new_str == "on")
 				location.autoindex = true;
+			else
+				throw std::runtime_error("Autoindex can only be \"on\" or \"off\"");
+
 		}
 		else if (word == "return")
 		{
@@ -216,6 +219,7 @@ std::vector<ServerConfig> Parser::parse()
 	std::vector<ServerConfig> servers;
 	isConfigFile(_filepath);
 	std::ifstream file(_filepath.c_str());
+	if (!file.is_open())
 	{
 		throw std::runtime_error("Could not open configuration file: " + _filepath);
 	}

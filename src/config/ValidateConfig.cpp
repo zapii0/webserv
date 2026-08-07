@@ -63,6 +63,5 @@ void Parser::validateConf(const std::vector<ServerConfig> &servers)
 				}
 			}
 		}
-		
 	}
 }
