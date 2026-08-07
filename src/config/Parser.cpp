@@ -7,7 +7,9 @@ Parser::~Parser() {}
 // funkcja sprawdzająca czy plik config na pewno ma rozszerzenie .conf
 std::string Parser::isConfigFile(std::string &path)
 {
-	if (path.find(".conf") != std::string::npos)
+	const std::string ext = ".conf";
+	if (path.size() >= ext.size() &&
+		path.compare(path.size() - ext.size(), ext.size(), ext) == 0)
 		return path;
 
 	throw std::runtime_error("file '" + path + "' is not a config file.");
