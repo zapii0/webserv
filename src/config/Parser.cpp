@@ -88,7 +88,7 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 			if (space != std::string::npos)
 			{
 				std::string code = new_str.substr(0, space);
-				location.return_code = atoi(code.c_str());
+				location.return_code = std::atoi(code.c_str());
 
 				std::string url_str = new_str.substr(space + 1);
 				url_str = trim(url_str);
