@@ -214,10 +214,8 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 std::vector<ServerConfig> Parser::parse()
 {
 	std::vector<ServerConfig> servers;
-	std::ifstream file(_filepath.c_str());
-
 	isConfigFile(_filepath);
-	if (!file.is_open())
+	std::ifstream file(_filepath.c_str());
 	{
 		throw std::runtime_error("Could not open configuration file: " + _filepath);
 	}
