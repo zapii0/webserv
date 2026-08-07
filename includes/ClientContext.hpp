@@ -1,7 +1,16 @@
 #ifndef CLIENTCONTEXT_HPP
 #define CLIENTCONTEXT_HPP
 
-#include <Includes.hpp>
+#include <string>
+#include <map>
+#include <vector>
+#include <unistd.h>
+#include <sys/types.h>
+#include <iostream>
+#include <cerrno>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include "config/Parser.hpp"
 
 enum ClientState {
     READING_HEADERS,
@@ -18,7 +27,9 @@ class ClientContext {
         size_t      _bytes_sent;
         pid_t       _cgi_pid;
         bool        _is_cgi;
+
     public:
+        ServerConfig ServerConfig;
         std::string raw_buffer;
         std::string method;
         std::string path;
@@ -38,7 +49,8 @@ class ClientContext {
               _bytes_sent(0), 
               _cgi_pid(-1), 
               _is_cgi(false),
-              status_code(200) 
+              status_code(200),
+              ServerConfig()
         {
             cgi_pipe_in[0] = -1; cgi_pipe_in[1] = -1;
             cgi_pipe_out[0] = -1; cgi_pipe_out[1] = -1;
