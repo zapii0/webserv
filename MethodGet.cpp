@@ -1,4 +1,4 @@
-#include "ClientContext.hpp"
+#include "includes/ClientContext.hpp"
 #include <sstream>
 
 int main(void)
@@ -15,14 +15,12 @@ int main(void)
 }
 
 void    GetMethod(ClientContext& ctx) {
-    std::string full_path = RootPathJoin(ctx.path);
+    std::string full_path = RootPathJoin(ctx.path, ctx.ServerConfig.root);
     FileCheck(full_path, ctx);
     if (ctx.status_code == 200)
         OpenAndReadingFile(full_path, ctx);
-    else{
-        std::cout << ctx.response_body << "\n" << ctx.status_code << "\n" << full_path;
-        return ;
-    }
+    else
+        errorPageGetter(ctx);
     std::string mimeType = MimeTypeSetter(full_path);
     std::cout << "Mimetype: " << mimeType << std::endl;
 
@@ -33,7 +31,7 @@ void    GetMethod(ClientContext& ctx) {
     ctx.response_headers += "Content-Type: " + mimeType + "\r\n";
     ctx.response_headers += "Content-Length: " + ss.str() + "\r\n";
     ctx.response_headers += "\r\n";
-
+    
     std::cout << "Full Path: " << full_path << std::endl;
 }
 
@@ -67,15 +65,15 @@ std::string MimeTypeSetter(std::string &full_path) {
 
 
 //Root + Path = full path eg: (/public + /index.html = /public/index.html)
-std::string RootPathJoin(std::string path) {
+std::string RootPathJoin(std::string path, std::string root) {
     std::string joinedString;
 
     if (path == "/" || path == "")
     {
-        joinedString = DEFAULT_ROOT + "/index.html";
+        joinedString = root + "/index.html";
         return (joinedString);
     }
-    joinedString = DEFAULT_ROOT + path;
+    joinedString = "/" + root + "/" + path;
     return (joinedString);
 }
 
@@ -128,7 +126,21 @@ void    OpenAndReadingFile(std::string full_path, ClientContext &ctx) {
     }
     ctx.status_code = 200;
 }
+
+void    errorPageGetter(ClientContext &ctx) {
+    std::string full_path;
+    std::map <int, std::string>::iterator it = ctx.ServerConfig.error_pages.find(ctx.status_code);
+    if (it != ctx.ServerConfig.error_pages.end())
+    {
+        full_path = "./" + ctx.ServerConfig.root + "/" + it->second;
+        OpenAndReadingFile(full_path, ctx);
+    }
+    else
+    {
+        full_path = "./" + ctx.ServerConfig.root + "/defaultErrorPage.html";
+        OpenAndReadingFile(full_path, ctx);
+    }
+}
+
 //to do
 //path travelsal
-//server config and error pages
-//root + path from server config
