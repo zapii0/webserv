@@ -16,7 +16,7 @@ std::string Parser::isConfigFile(std::string &path)
 // funkcja usuwająca białe znaki na początku i na końcu stringa
 std::string Parser::trim(const std::string &str)
 {
-	int first_index = str.find_first_not_of(" \t\r\n");
+	size_t first_index = str.find_first_not_of(" \t\r\n");
 	if (first_index == std::string::npos)
 		return "";
 	size_t last_index = str.find_last_not_of(" \t\r\n");
