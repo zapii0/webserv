@@ -51,15 +51,17 @@ void Parser::validateConf(const std::vector<ServerConfig> &servers)
             if (ext != path)
                 throw std::runtime_error("CGI configuration incomplete. Both extension and path must be provided.");
 			
-			for (size_t i = 0; i < servers.size(); i++)
+		}
+		if (i == 0)
+		{
+			for (size_t a = 0; a < servers.size(); ++a)
 			{
-        		for (size_t j = i + 1; j < servers.size(); j++) 
+				for (size_t b = a + 1; b < servers.size(); ++b)
 				{
-            		if (servers[i].host == servers[j].host && servers[i].port == servers[j].port)
-                		throw std::runtime_error("Duplicate server configuration with identical host and port.");
-            
-        		}
-    		}
+					if (servers[a].host == servers[b].host && servers[a].port == servers[b].port)
+						throw std::runtime_error("Duplicate server configuration with identical host and port.");
+				}
+			}
 		}
 		
 	}
