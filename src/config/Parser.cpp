@@ -99,12 +99,18 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 		}
 		else if (word == "cgi")
 		{
-			std::string new_str = line.substr(space + 1);
-			new_str = trim(new_str);
-			size_t space = new_str.find(' ');
-			location.cgi_ext = new_str.substr(0, space);
-			std::string cgi_path = new_str.substr(space + 1);
-			location.cgi_path = trim(cgi_path);
+			std::string new_str = trim(line.substr(space + 1));
+			size_t sep = new_str.find(' ');
+			if (sep == std::string::npos)
+			{
+				location.cgi_ext = trim(new_str);
+				location.cgi_path.clear();
+			}
+			else
+			{
+				location.cgi_ext = trim(new_str.substr(0, sep));
+				location.cgi_path = trim(new_str.substr(sep + 1));
+			}
 		}
 	}
 }
