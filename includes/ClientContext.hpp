@@ -29,7 +29,7 @@ class ClientContext {
         bool        _is_cgi;
 
     public:
-        ServerConfig ServerConfig;
+        ServerConfig Config;
         std::string raw_buffer;
         std::string method;
         std::string path;
