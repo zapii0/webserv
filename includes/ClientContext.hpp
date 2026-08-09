@@ -12,6 +12,12 @@
 #include <fcntl.h>
 #include "config/Parser.hpp"
 
+# include <sys/socket.h> // socket() bind() listen() accept() recv() send()
+# include <cstring>
+# include <netinet/in.h> // sockaddr_in
+# include <arpa/inet.h> // inet_ntoa() inet_addr() htons() htonl() ntohs() ntohl()
+# include <poll.h>
+
 enum ClientState {
     READING_HEADERS,
     READING_BODY,
@@ -50,7 +56,7 @@ class ClientContext {
               _cgi_pid(-1), 
               _is_cgi(false),
               status_code(200),
-              ServerConfig()
+              Config()
         {
             cgi_pipe_in[0] = -1; cgi_pipe_in[1] = -1;
             cgi_pipe_out[0] = -1; cgi_pipe_out[1] = -1;

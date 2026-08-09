@@ -1,12 +1,8 @@
 #include "../includes/config/Parser.hpp"
+#include "../includes/server/ServerSocket.hpp"
 
-int main(int argc, char **argv)
+int	printParsed(char **argv)
 {
-	if (argc != 2)
-	{
-		std::cerr << "Usage: " << argv[0] << " <config.conf>" << std::endl;
-		return 1;
-	}
 	try
 	{
 		Parser parser(argv[1]);
@@ -63,5 +59,31 @@ int main(int argc, char **argv)
 		std::cerr << "Error: " << e.what() << std::endl;
 		return 1;
 	}
+	return (0);
+}
+
+int main(int argc, char **argv)
+{
+	if (argc != 2)
+	{
+		std::cerr << "Usage: " << argv[0] << " <config.conf>" << std::endl;
+		return 1;
+	}
+	// printParsed(argv);
+	Parser parser(argv[1]);
+
+	std::vector<ServerConfig> servers = parser.parse();
+
+	std::cout << "Successfully parsed " << servers.size() << " server(s)!\n"
+				<< std::endl;
+				
+	std::vector<ServerSocket> sockets;
+	
+	for (size_t i = 0; i < servers.size(); ++i)
+	{
+		sockets.emplace_back(servers[i].port);
+	}
+
+	
 	return 0;
 }
