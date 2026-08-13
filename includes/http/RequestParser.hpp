@@ -20,9 +20,15 @@ class RequestParser
 		RequestParser(const std::string &request, ClientContext &client); //clientContext.raw_buffer ClientContext
 		~RequestParser();
 
+		//getter is valid
+
 		void parseRequest(ClientContext &client);
+
 		void parseFirstLine(ClientContext &client);
 		std::vector<std::string> splitBySpace(const std::string &line) const;
+
+		void parseHeaders(ClientContext &client);
+		std::vector<std::string> splitLines(const std::string &block) const;
 };
 
 #endif

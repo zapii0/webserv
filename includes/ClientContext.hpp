@@ -49,8 +49,8 @@ class ClientContext {
               _bytes_sent(0), 
               _cgi_pid(-1), 
               _is_cgi(false),
-              status_code(200),
-              Config()
+              Config(),
+              status_code(200)
         {
             cgi_pipe_in[0] = -1; cgi_pipe_in[1] = -1;
             cgi_pipe_out[0] = -1; cgi_pipe_out[1] = -1;
