@@ -1,5 +1,6 @@
 #include "../includes/config/Parser.hpp"
 #include "../includes/server/ServerSocket.hpp"
+#include "../includes/server/Poller.hpp"
 
 int	printParsed(char **argv)
 {
@@ -77,13 +78,27 @@ int main(int argc, char **argv)
 	std::cout << "Successfully parsed " << servers.size() << " server(s)!\n"
 				<< std::endl;
 				
-	std::vector<ServerSocket> sockets;
-	
-	for (size_t i = 0; i < servers.size(); ++i)
-	{
-		sockets.emplace_back(servers[i].port);
-	}
+	Poller	PollMenager(servers);
+	// while (running == true)
+	// {
+	// 	poll(_pollfds.data(), _pollfds.size(), -1);
 
+	// 	for (each ready fd)
+	// 	{
+	// 		if (fd == listening socket)
+	// 		{
+	// 			acceptClient();
+	// 		}
+	// 		else if (fd has POLLIN)
+	// 		{
+	// 			receiveData();
+	// 		}
+	// 		else if (fd has POLLOUT)
+	// 		{
+	// 			sendData();
+	// 		}
+	// 	}
+	// }
 	
 	return 0;
 }

@@ -1,5 +1,5 @@
 #ifndef SERVER_SOCKET_HPP
-# define SEVER_SOCKET_HPP
+# define SERVER_SOCKET_HPP
 
 # include <sys/socket.h> // socket() bind() listen() accept() recv() send()
 # include <cstring>
@@ -15,22 +15,22 @@ private:
 	int			_port;
 	sockaddr_in	_address;
 public:
-	std::vector<ClientContext> clients;
-
 	ServerSocket(int port);
+	~ServerSocket();
 
-    void bindSocket();
-    void listenSocket();
-
-    void acceptClient();
+    void bind_n_listenSocket();
 
     int getFd() const { return _fd; }
+	int	getPort() const { return _port; }
 };
 
 class Poller
 {
 private:
+	std::vector<pollfd> _pollfds;
+	std::map<int, ClientContext> _clients;
 public:
+	void acceptClient();
 };
 
 #endif

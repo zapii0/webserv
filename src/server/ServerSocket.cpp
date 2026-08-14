@@ -11,8 +11,23 @@ ServerSocket::ServerSocket(int port) : _port(port)
 
 ServerSocket::~ServerSocket() {}
 
-void ServerSocket::acceptClient()
+void	ServerSocket::bind_n_listenSocket()
 {
-	// address, accept()
-	clients.emplace_back(fd);
+	if (bind(_fd, (struct sockaddr*)&_address, sizeof(_address)) < 0)
+	{
+		close(_fd);
+		throw std::runtime_error("Failed to bind socket.");
+	}
+	
+	if (listen(_fd, SOMAXCONN) < 0) // marks the socket as a passive socket, that is, as a socket that will be used to accept incoming connection requests using accept(). SOMAXCONN is a constant that defines the maximum length for the queue of pending connections it's set to the maximum value allowed by the system (you can check in /proc/sys/net/core/somaxconn)
+	{
+		close(_fd);
+		throw std::runtime_error("Failed to listen on socket.");
+	}
 }
+
+// void Poller::acceptClient()
+// {
+// 	// address, accept()
+// 	_clients.emplace_back(fd);
+// }
