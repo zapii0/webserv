@@ -24,13 +24,4 @@ public:
 	int	getPort() const { return _port; }
 };
 
-class Poller
-{
-private:
-	std::vector<pollfd> _pollfds;
-	std::map<int, ClientContext> _clients;
-public:
-	void acceptClient();
-};
-
 #endif

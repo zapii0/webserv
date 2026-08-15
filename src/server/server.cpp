@@ -1,5 +1,10 @@
-#include "../Includes.hpp"
-
+# include <sys/socket.h> // socket() bind() listen() accept() recv() send()
+# include <cstring>
+# include <netinet/in.h> // sockaddr_in
+# include <arpa/inet.h> // inet_ntoa() inet_addr() htons() htonl() ntohs() ntohl()
+# include <poll.h>
+# include <iostream>
+#include <unistd.h>
 // struct pollfd {
 // 	int   fd;         /* file descriptor */
 // 	short events;     /* requested events */
@@ -16,7 +21,7 @@ int main()
         return (1);
     }
 
-    sockaddr_in addr{}; // https://stackoverflow.com/questions/21099041/why-do-we-cast-sockaddr-in-to-sockaddr-when-calling-bind
+    sockaddr_in addr; // https://stackoverflow.com/questions/21099041/why-do-we-cast-sockaddr-in-to-sockaddr-when-calling-bind
 	addr.sin_family = AF_INET;
 	addr.sin_addr.s_addr = INADDR_ANY; // The INADDR_ANY constant allows the server to accept connections on any of the host's IP addresses.
 	addr.sin_port = htons(PORT); // The htons() function converts the unsigned short integer hostshort from host byte order to network byte order.
@@ -39,9 +44,9 @@ int main()
 
 	while (1)
 	{
-		sockaddr_in client_addr{};
+		sockaddr_in	client_addr;
 		socklen_t client_addr_len = sizeof(client_addr);
-		// accept() blocks and waits until a client connects
+		// accept() blocks and waits until a client connects but we know from poll that the client is ready
 		int client_fd = accept(server_fd, (struct sockaddr*)&client_addr, &client_addr_len); // The accept() function extracts the first connection request on the queue of pending connections for the listening socket, sockfd, creates a new connected socket, and returns a new file descriptor referring to that socket. The newly created socket is not in the listening state. The original socket sockfd is unaffected by this call.
 		if (client_fd < 0)
 		{
@@ -50,7 +55,9 @@ int main()
 		}
 
 		char buffer[1024] = {0};
+
 		int bytes_read = recv(client_fd, buffer, sizeof(buffer), 0); // The recv() function is used to receive messages from a socket. It is typically used with connection-oriented sockets (e.g., TCP) to receive data from a connected peer.
+		
 		if (bytes_read < 0)
 		{
 			std::cerr << "Failed to read from socket." << std::endl;

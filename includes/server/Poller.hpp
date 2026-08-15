@@ -21,7 +21,9 @@ private:
 	bool isListeningSocket(int fd) const;
 
 	void handleListeningSocket(int fd);
-    void handleClientSocket(int fd);
+    // void handleClientSocket(int fd);
+	void	recvFromClient(int fd);
+	void	sendToClient(int fd);
 
     void addPollFd(int fd, short events);
     void removePollFd(int fd);

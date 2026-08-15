@@ -78,7 +78,8 @@ int main(int argc, char **argv)
 	std::cout << "Successfully parsed " << servers.size() << " server(s)!\n"
 				<< std::endl;
 				
-	Poller	PollMenager(servers);
+	Poller	PollManager(servers);
+	PollManager.runPollLoop();
 	// while (running == true)
 	// {
 	// 	poll(_pollfds.data(), _pollfds.size(), -1);
