@@ -9,15 +9,15 @@ int main(int argc, char **argv)
 		std::cerr << "Usage: " << argv[0] << " <config.conf>" << std::endl;
 		return 1;
 	}
-std::string raw_test_request = 
+    std::string raw_test_request = 
         "POST /api/login HTTP/1.1\r\n"
-    "Host: 127.0.0.1:8080\r\n"
-    "User-Agent: curl/8.4.0\r\n"
-    "Accept: */*\r\n"
-    "Content-Type: application/x-www-form-urlencoded\r\n"
-    "Content-Length: 17\r\n"
-    "\r\n"
-    "user=sorbiii&id=42";
+        "Host: 127.0.0.1:8080\r\n"
+        "User-Agent: curl/8.4.0\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/x-www-form-urlencoded\r\n"
+        "Content-Length: 17\r\n"
+        "\r\n"
+        "user=sorbiii&id=42";
 
     int dummy_fd = 1;
     ClientContext client(dummy_fd);
@@ -27,17 +27,22 @@ std::string raw_test_request =
     std::cout << "Metoda: [" << client.method << "]" << std::endl;
     std::cout << "Ścieżka: [" << client.path << "]" << std::endl;
     std::cout << "Liczba nagłówków: " << client.headers.size() << std::endl;
+    std::cout << "Body: [" << client.response_body << "]" << std::endl;
     std::cout << "Status code: " << client.status_code << std::endl;
 
-    // 2. Odpalamy parser (on wykona najpierw parseFirstLine, a potem parseHeaders)
+    // Odpalamy parser (wywoła najpierw pierwszą linię, nagłówki i body)
     RequestParser parser(client.raw_buffer, client);
 
     std::cout << "\n--- PO PARSOWANIU ---" << std::endl;
     std::cout << "Metoda: [" << client.method << "]" << std::endl;
     std::cout << "Ścieżka: [" << client.path << "]" << std::endl;
     std::cout << "Status code: " << client.status_code << std::endl;
+    
+    // --- DEBUG BODY ---
+    std::cout << "Body: [" << client.response_body << "]" << std::endl;
+    // ------------------
 
-    // 3. Wypisujemy sparsowane nagłówki z mapy client.headers
+    // Wypisujemy sparsowane nagłówki z mapy client.headers
     std::cout << "\n--- SPARSOWANE NAGŁÓWKI (`client.headers`) ---" << std::endl;
     for (std::map<std::string, std::string>::const_iterator it = client.headers.begin(); it != client.headers.end(); ++it) {
         std::cout << "Klucz: [" << it->first << "] | Wartość: [" << it->second << "]" << std::endl;
@@ -48,5 +53,6 @@ std::string raw_test_request =
     // } else {
     //     std::cout << "\n[BŁĄD] Request niepoprawny! Kod błędu: " << client.status_code << std::endl;
     // }
-	return 0;
+    
+    return 0;
 }

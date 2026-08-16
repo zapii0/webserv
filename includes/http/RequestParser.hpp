@@ -29,6 +29,8 @@ class RequestParser
 
 		void parseHeaders(ClientContext &client);
 		std::vector<std::string> splitLines(const std::string &block) const;
+
+		void parseBody(ClientContext &client);
 };
 
 #endif
