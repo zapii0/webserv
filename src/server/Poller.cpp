@@ -2,6 +2,7 @@
 
 Poller::Poller(std::vector<ServerConfig> servers)
 {
+	_is_running = false;
 	for (size_t i = 0; i < servers.size(); ++i)
 	{
 		_sockets.emplace_back(servers[i].port);
@@ -41,26 +42,13 @@ void Poller::addPollFd(int fd, short events)
 
 void	Poller::handleListeningSocket(int fd)
 {
-	std::cout << "server	" << fd << std::endl;
-	// sockaddr_in client_addr{};
-	// socklen_t client_addr_len = sizeof(client_addr);
-	// // accept() blocks and waits until a client connects
-	// int client_fd = accept(fd, (struct sockaddr*)&client_addr, &client_addr_len); // The accept() function extracts the first connection request on the queue of pending connections for the listening socket, sockfd, creates a new connected socket, and returns a new file descriptor referring to that socket. The newly created socket is not in the listening state. The original socket sockfd is unaffected by this call.
-	// if (client_fd < 0)
-	// {
-	// 	std::cerr << "Failed to accept connection." << std::endl;
-	// }
-	// // add clients
-	// ClientContext client(fd);
-	// -------
+	std::cout << "\033[1;31m" << "server " << fd << " is ready to accept" << "\033[0m" << std::endl;
 	int clientFd = accept(fd, NULL, NULL);
 	if (clientFd < 0)
 	{
 		std::cerr << "Failed to accept connection." << std::endl;
 		return;
 	}
-
-    // configure clientFd as non-blocking
 
     _clients.insert(
         std::make_pair(clientFd, ClientContext(clientFd))
@@ -70,7 +58,7 @@ void	Poller::handleListeningSocket(int fd)
 }
 void	Poller::recvFromClient(int fd)
 {
-	std::cout << "client \n";
+	std::cout << "\033[1;31m" << "receiving from client" << "\033[0m" << std::endl;
 	
 	char buffer[1024] = {0};
 
@@ -99,14 +87,26 @@ void	Poller::recvFromClient(int fd)
 
 void	Poller::sendToClient(int fd)
 {
+	std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
+	
 	const char* response = "HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nHello World!";
 	send(fd, response, strlen(response), 0); // The send() function is used to transmit a message to another socket. It is typically used with connection-oriented sockets (e.g., TCP) to send data to a connected peer.
 
-	// close(fd); // not shure if i should close a connection everytime
+	close(fd); // not sure if i should close a connection everytime
+	for (size_t i = 0; i < _pollfds.size(); ++i)
+	{
+		if (_pollfds[i].fd == fd)
+		{
+			_pollfds.erase(_pollfds.begin() + i);
+			return ;
+		}
+	}
+	// fm from clients
 }
 
 void	Poller::runPollLoop()
 {
+	_is_running = true;
 	while (_is_running)
 	{
 		int result = poll(&_pollfds[0], _pollfds.size(), -1); // -1 means infinite blocking - no timeout
