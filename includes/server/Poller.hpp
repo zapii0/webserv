@@ -8,6 +8,7 @@
 # include <poll.h>
 # include "../ClientContext.hpp"
 # include "ServerSocket.hpp"
+# include <map>
 
 class Poller
 {
@@ -32,10 +33,7 @@ public:
 	Poller(std::vector<ServerConfig> servers);
 	~Poller();
 
-	void	addListeningSocket(int fd); // what is this one for???
 	void	runPollLoop();
-	// void	acceptClient(int fd); // or void addClient(int fd);
-    // void	removeClient(int fd);
 };
 
 #endif

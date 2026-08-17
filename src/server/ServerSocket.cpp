@@ -13,9 +13,18 @@ ServerSocket::~ServerSocket() {}
 
 void	ServerSocket::bind_n_listenSocket()
 {
+	int opt = 1;
+
+	if (setsockopt(_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1)
+	{
+		close(_fd);
+		throw std::runtime_error("setsockopt failed");
+	}
+	
 	if (bind(_fd, (struct sockaddr*)&_address, sizeof(_address)) < 0)
 	{
 		close(_fd);
+		std::cerr << "bind failed: " << std::strerror(errno) << std::endl;
 		throw std::runtime_error("Failed to bind socket.");
 	}
 	
@@ -25,9 +34,3 @@ void	ServerSocket::bind_n_listenSocket()
 		throw std::runtime_error("Failed to listen on socket.");
 	}
 }
-
-// void Poller::acceptClient()
-// {
-// 	// address, accept()
-// 	_clients.emplace_back(fd);
-// }

@@ -50,12 +50,23 @@ void	Poller::handleListeningSocket(int fd)
 		return;
 	}
 
-    _clients.insert(
-        std::make_pair(clientFd, ClientContext(clientFd))
-    );
+    _clients.insert(std::pair<int, ClientContext>(clientFd, ClientContext(clientFd)));
 
 	addPollFd(clientFd, POLLIN);
 }
+
+void	Poller::removePollFd(int fd)
+{
+	for (size_t i = 0; i < _pollfds.size(); ++i)
+	{
+		if (_pollfds[i].fd == fd)
+		{
+			_pollfds.erase(_pollfds.begin() + i);
+			return ;
+		}
+	}
+}
+
 void	Poller::recvFromClient(int fd)
 {
 	std::cout << "\033[1;31m" << "receiving from client" << "\033[0m" << std::endl;
@@ -73,35 +84,49 @@ void	Poller::recvFromClient(int fd)
 
 	std::cout << "Received: " << buffer << std::endl;
 
-	// create a response
+	_clients.at(fd).raw_buffer += buffer;
 
-	for (size_t i = 0; i < _pollfds.size(); ++i)
-	{
-		if (_pollfds[i].fd == fd)
+	// check if the recv is done
+	// if (isRequestComplete())
+	// {
+		// Headers are complete.
+		// _clients[fd].setState(WRITING_RESPONSE);
+		// create a response
+		for (size_t i = 0; i < _pollfds.size(); ++i)
 		{
-			_pollfds[i].events = POLLOUT; // or POLLIN | POLLOUT depending on the connection policy - read http1.0 rfcs
-			return ;
+			if (_pollfds[i].fd == fd)
+			{
+				_pollfds[i].events = POLLOUT; // or POLLIN | POLLOUT depending on the connection policy - read http1.0 rfcs
+				return ;
+			}
 		}
-	}
+	// }
+	// Headers aren't complete yet.
+	// Keep POLLIN and recv more.
 }
 
 void	Poller::sendToClient(int fd)
 {
 	std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
 	
-	const char* response = "HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nHello World!";
-	send(fd, response, strlen(response), 0); // The send() function is used to transmit a message to another socket. It is typically used with connection-oriented sockets (e.g., TCP) to send data to a connected peer.
+	std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 65\r\n\r\nHello I'm under the water, please help me! It's too much raining!";
+	// std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
+	// The send() function is used to transmit a message to another socket. It is typically used with connection-oriented sockets (e.g., TCP) to send data to a connected peer.
+	_clients.at(fd).addBytesSent(send(fd, response.c_str(), strlen(response.c_str()), 0));
+	// check if all response is sent
+	std::cout << response.size() << " " << _clients.at(fd).getBytesSent() << std::endl;
 
-	close(fd); // not sure if i should close a connection everytime
-	for (size_t i = 0; i < _pollfds.size(); ++i)
+	if (response.size() == _clients.at(fd).getBytesSent())
 	{
-		if (_pollfds[i].fd == fd)
-		{
-			_pollfds.erase(_pollfds.begin() + i);
-			return ;
-		}
+		// depends if its keep-alive or not
+		// std::cout << "\nall sent\n";
+		close(fd); // not sure if i should close a connection everytime
+		removePollFd(fd);
+		// rm from clients and reset everything
+		_clients.at(fd).addBytesSent(- _clients.at(fd).getBytesSent());
 	}
-	// fm from clients
+	else
+		std::cout << "\nstill sending...\n";
 }
 
 void	Poller::runPollLoop()
