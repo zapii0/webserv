@@ -26,7 +26,7 @@ void    GetMethod(ClientContext& ctx) {
     else
         ctx.status_code = 400;
     if (ctx.status_code == 200)
-        OpenAndReadingFile(full_path, ctx);
+        OpenAndReadFile(full_path, ctx);
     else
         errorPageGetter(ctx);
     BuildHeaders(ctx, full_path);
@@ -135,7 +135,7 @@ void    FileCheck(const std::string fullPath, ClientContext& ctx) {
 
 
 //Opening and reading file and copying texr to response
-void    OpenAndReadingFile(std::string full_path, ClientContext &ctx) {
+void    OpenAndReadFile(std::string full_path, ClientContext &ctx) {
     int fd = open(full_path.c_str(), O_RDONLY);
     if (fd == -1)
     {
@@ -169,13 +169,13 @@ void    errorPageGetter(ClientContext &ctx) {
     if (it != ctx.Config.error_pages.end())
     {
         full_path = "./" + ctx.Config.root + "/" + it->second;
-        OpenAndReadingFile(full_path, ctx);
+        OpenAndReadFile(full_path, ctx);
         ctx.status_code = original_status;
     }
     else
     {
         full_path = "./" + ctx.Config.root + "/defaultErrorPage.html";
-        OpenAndReadingFile(full_path, ctx);
+        OpenAndReadFile(full_path, ctx);
         ctx.status_code = original_status;
     }
 }
