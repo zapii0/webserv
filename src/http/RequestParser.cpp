@@ -1,32 +1,32 @@
 #include "../../includes/http/RequestParser.hpp"
 
-RequestParser::RequestParser(const std::string &request, ClientContext &client) : _raw_request(request), _is_valid(true)
+RequestParser::RequestParser(const std::string &request) : _raw_request(request), _is_valid(true)
 {
-	parseRequest(client);
+	// parseRequest(client);
 }
 
 RequestParser::~RequestParser() {}
 
-void RequestParser::parseBody(ClientContext &client)
+Result RequestParser::parseBody(ClientContext &client)
 {
 	if (client.headers.find("Content-Length") == client.headers.end())
-		return;
+		return INCOMPLETE; // OR COMPLETE?
 	int content_length = std::atoi(client.headers["Content-Length"].c_str());
     if (content_length < 0)
     {
         _is_valid = false;
         client.status_code = 400;
-        return;
+        return ERROR;
     }
 	if (content_length == 0)
-        return;
+        return INCOMPLETE; // OR COMPLETE?
 
 	std::size_t headers_end = _raw_request.find("\r\n\r\n");
     if (headers_end == std::string::npos)
     {
         _is_valid = false;
         client.status_code = 400;
-        return;
+        return INCOMPLETE;
     }
 
 	std::size_t body_start = headers_end + 4;
@@ -34,10 +34,12 @@ void RequestParser::parseBody(ClientContext &client)
     {
         _is_valid = false;
         client.status_code = 400;
-        return;
+        return ERROR;
     }
 
     client.response_body = _raw_request.substr(body_start, content_length);
+
+	return COMPLETE;
 }
 
 std::vector<std::string> RequestParser::splitLines(const std::string &block) const
@@ -59,21 +61,21 @@ std::vector<std::string> RequestParser::splitLines(const std::string &block) con
 	return lines;
 }
 
-void RequestParser::parseHeaders(ClientContext &client)
+Result RequestParser::parseHeaders(ClientContext &client)
 {
 	std::size_t headers_start = _raw_request.find("\r\n");
 	if (headers_start == std::string::npos)
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return INCOMPLETE; // czy to wgl jest w stanie tu wejść, skoro już returnuje, jak nie znajdzie tego w parseFirstLine()?
 	}
 	headers_start += 2; // tu już zaczyna się druga linia Host...
 
 	std::size_t headers_end = _raw_request.find("\r\n\r\n", headers_start);
 	std::string headers_block;
 	if (headers_end == std::string::npos)
-		headers_block = _raw_request.substr(headers_start);
+		headers_block = _raw_request.substr(headers_start); // może tak być? czy zawsze musi być \r\n\r\n na końcu?
 	else
 		headers_block = _raw_request.substr(headers_start, headers_end - headers_start);
 
@@ -89,7 +91,7 @@ void RequestParser::parseHeaders(ClientContext &client)
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return ERROR;
 		}
 		std::string key = line.substr(0, colon);
 		std::string value = line.substr(colon + 1);
@@ -97,6 +99,7 @@ void RequestParser::parseHeaders(ClientContext &client)
 			value.erase(0, 1);
 		client.headers[key] = value;
 	}
+	return INCOMPLETE;
 }
 
 std::vector<std::string> RequestParser::splitBySpace(const std::string &line) const
@@ -121,14 +124,14 @@ std::vector<std::string> RequestParser::splitBySpace(const std::string &line) co
 	return tokens;
 }
 
-void RequestParser::parseFirstLine(ClientContext &client)
+Result RequestParser::parseFirstLine(ClientContext &client)
 {
 	std::size_t end_of_first_line = _raw_request.find("\r\n");
 	if (end_of_first_line == std::string::npos)
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return INCOMPLETE;
 	}
 	std::string first_line = _raw_request.substr(0, end_of_first_line);
 	std::vector<std::string> tokens = splitBySpace(first_line);
@@ -137,24 +140,29 @@ void RequestParser::parseFirstLine(ClientContext &client)
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return ERROR;
 	}
 
 	client.method = tokens[0];
 	client.path = tokens[1];
+
+	return INCOMPLETE;
 }
 
-void RequestParser::parseRequest(ClientContext &client)
+Result RequestParser::parseRequest(ClientContext &client)
 {
-	parseFirstLine(client);
+	Result result;
+	result = parseFirstLine(client);
 	if (!_is_valid)
-		return;
+		return result;
 
-	parseHeaders(client);
+	result = parseHeaders(client);
 	if (!_is_valid)
-		return;
+		return result;
 
-	parseBody(client);
+	result = parseBody(client);
 	if (!_is_valid)
-		return;
+		return result;
+
+	return COMPLETE;
 }

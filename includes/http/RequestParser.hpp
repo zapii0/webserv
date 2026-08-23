@@ -10,6 +10,13 @@
 #include <cstdlib>
 #include "../ClientContext.hpp"
 
+enum Result
+{
+	INCOMPLETE,
+	COMPLETE,
+	ERROR
+};
+
 class RequestParser
 {
 	private:
@@ -17,20 +24,22 @@ class RequestParser
 		bool _is_valid;
 
 	public:
-		RequestParser(const std::string &request, ClientContext &client); //clientContext.raw_buffer ClientContext
+		RequestParser(const std::string &request); //clientContext.raw_buffer ClientContext
 		~RequestParser();
 
 		//getter is valid
 
-		void parseRequest(ClientContext &client);
+		
 
-		void parseFirstLine(ClientContext &client);
+		Result parseRequest(ClientContext &client);
+
+		Result parseFirstLine(ClientContext &client);
 		std::vector<std::string> splitBySpace(const std::string &line) const;
 
-		void parseHeaders(ClientContext &client);
+		Result parseHeaders(ClientContext &client);
 		std::vector<std::string> splitLines(const std::string &block) const;
 
-		void parseBody(ClientContext &client);
+		Result parseBody(ClientContext &client);
 };
 
 #endif

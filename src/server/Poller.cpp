@@ -1,4 +1,5 @@
 #include "../../includes/server/Poller.hpp"
+#include "../../includes/http/RequestParser.hpp"
 
 Poller::Poller(std::vector<ServerConfig> servers)
 {
@@ -87,8 +88,12 @@ void	Poller::recvFromClient(int fd)
 	_clients.at(fd).raw_buffer += buffer;
 
 	// check if the recv is done
-	// if (isRequestComplete())
-	// {
+	RequestParser	CheckRequest(_clients.at(fd).raw_buffer);
+	Result	check = CheckRequest.parseRequest(_clients.at(fd));
+	// if (CheckRequest.parseRequest(_clients.at(fd)) == COMPLETE)
+	std::cout << "result: " << check << std::endl;
+	if (check == COMPLETE)
+	{
 		// Headers are complete.
 		// _clients[fd].setState(WRITING_RESPONSE);
 		// create a response
@@ -100,7 +105,8 @@ void	Poller::recvFromClient(int fd)
 				return ;
 			}
 		}
-	// }
+	}
+
 	// Headers aren't complete yet.
 	// Keep POLLIN and recv more.
 }
@@ -123,7 +129,7 @@ void	Poller::sendToClient(int fd)
 		close(fd); // not sure if i should close a connection everytime
 		removePollFd(fd);
 		// rm from clients and reset everything
-		_clients.at(fd).addBytesSent(- _clients.at(fd).getBytesSent());
+		_clients.at(fd).addBytesSent(- _clients.at(fd).getBytesSent()); // tmp
 	}
 	else
 		std::cout << "\nstill sending...\n";

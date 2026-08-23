@@ -1,5 +1,5 @@
 NAME = webserv
-SRCS = src/config/Parser.cpp src/config/ValidateConfig.cpp src/server/Poller.cpp src/server/ServerSocket.cpp src/main.cpp 
+SRCS = src/config/Parser.cpp src/config/ValidateConfig.cpp src/server/Poller.cpp src/server/ServerSocket.cpp src/main.cpp src/http/RequestParser.cpp
 CXX = c++
 #CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 
