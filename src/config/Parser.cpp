@@ -93,7 +93,7 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 			if (space != std::string::npos)
 			{
 				std::string code = new_str.substr(0, space);
-				location.return_code = std::atoi(code.c_str());
+					location.return_code = atoi(code.c_str());
 
 				std::string url_str = new_str.substr(space + 1);
 				url_str = trim(url_str);
@@ -146,14 +146,14 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				new_word = line.substr(space + 1);
 			else
 				new_word = "";
-			if (!new_word.empty() && new_word.back() == ';')
-				new_word.pop_back();
+			if (!new_word.empty() && new_word[new_word.size() - 1] == ';')
+				new_word.resize(new_word.size() - 1);
 			server.server_name = trim(new_word);
 		}
 		else if (word == "listen")
 		{
 			std::string port_str = line.substr(space + 1);
-			server.port = std::atoi(port_str.c_str());
+			server.port = atoi(port_str.c_str());
 		}
 		else if (word == "host")
 		{
@@ -162,14 +162,14 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				new_word = line.substr(space + 1);
 			else
 				new_word = "";
-			if (!new_word.empty() && new_word.back() == ';')
-				new_word.pop_back();
+			if (!new_word.empty() && new_word[new_word.size() - 1] == ';')
+				new_word.resize(new_word.size() - 1);
 			server.host = trim(new_word);
 		}
 		else if (word == "client_max_body_size")
 		{
 			std::string size_str = line.substr(space + 1);
-			server.client_max_body_size = std::atoi(size_str.c_str());
+			server.client_max_body_size = atoi(size_str.c_str());
 		}
 		else if (word == "root")
 		{
@@ -178,8 +178,8 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				new_word = line.substr(space + 1);
 			else
 				new_word = "";
-			if (!new_word.empty() && new_word.back() == ';')
-				new_word.pop_back();
+			if (!new_word.empty() && new_word[new_word.size() - 1] == ';')
+				new_word.resize(new_word.size() - 1);
 			server.root = trim(new_word);
 		}
 		else if (word == "error_page")
@@ -188,7 +188,7 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 			size_t next_space = new_word.find(' ');
 			if (next_space != std::string::npos)
 			{
-				int code = std::atoi(new_word.substr(0, next_space).c_str());
+				int code = atoi(new_word.substr(0, next_space).c_str());
 				std::string file_path = new_word.substr(next_space + 1);
 				std::string trimmed_path = trim(file_path);
 				if (!trimmed_path.empty() && trimmed_path[trimmed_path.size() - 1] == ';')

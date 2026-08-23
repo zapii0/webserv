@@ -6,6 +6,7 @@
 #include <vector>
 #include <map>
 #include <fstream>
+#include <cstdlib>
 
 // struktura do przechowywania pojedynczej ścieżki
 struct LocationConfig
