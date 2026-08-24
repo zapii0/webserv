@@ -34,9 +34,11 @@
 //     std::cout << "Status code: " << client.status_code << std::endl;
 
 //     // Odpalamy parser (wywoła najpierw pierwszą linię, nagłówki i body)
-//     RequestParser parser(client.raw_buffer, client);
+//     RequestParser parser(client.raw_buffer);
+// 	Result result = parser.parseRequest(client);
 
 //     std::cout << "\n--- PO PARSOWANIU ---" << std::endl;
+// 	std::cout << result << std::endl;
 //     std::cout << "Metoda: [" << client.method << "]" << std::endl;
 //     std::cout << "Ścieżka: [" << client.path << "]" << std::endl;
 //     std::cout << "Status code: " << client.status_code << std::endl;

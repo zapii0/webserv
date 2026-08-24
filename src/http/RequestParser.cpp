@@ -9,18 +9,6 @@ RequestParser::~RequestParser() {}
 
 Result RequestParser::parseBody(ClientContext &client)
 {
-	if (client.headers.find("Content-Length") == client.headers.end())
-		return INCOMPLETE; // OR COMPLETE?
-	int content_length = std::atoi(client.headers["Content-Length"].c_str());
-    if (content_length < 0)
-    {
-        _is_valid = false;
-        client.status_code = 400;
-        return ERROR;
-    }
-	if (content_length == 0)
-        return INCOMPLETE; // OR COMPLETE?
-
 	std::size_t headers_end = _raw_request.find("\r\n\r\n");
     if (headers_end == std::string::npos)
     {
@@ -29,13 +17,31 @@ Result RequestParser::parseBody(ClientContext &client)
         return INCOMPLETE;
     }
 
-	std::size_t body_start = headers_end + 4;
-	if (_raw_request.length() - body_start < (std::size_t)content_length)
+	if (client.headers.find("Content-Length") == client.headers.end()) // rfc http 1.0 says "Field names are case-insensitive"
+		return COMPLETE;
+	int content_length = std::atoi(client.headers["Content-Length"].c_str());
+    if (content_length < 0)
     {
         _is_valid = false;
         client.status_code = 400;
         return ERROR;
     }
+	if (content_length == 0)
+        return COMPLETE;
+
+	std::size_t body_start = headers_end + 4;
+	if (_raw_request.length() - body_start < (std::size_t)content_length) // a jak jest większe to git?
+    {
+        _is_valid = false;
+        client.status_code = 400;
+        return INCOMPLETE;
+    }
+	else if (_raw_request.length() - body_start > (std::size_t)content_length)
+	{
+		_is_valid = false;
+        client.status_code = 400;
+        return ERROR;
+	}
 
     client.response_body = _raw_request.substr(body_start, content_length);
 
