@@ -1,20 +1,20 @@
 #include "../../includes/Methods.hpp"
 #include <string>
 
-int main(void)
-{
-    ClientContext ctx(5);
-    ctx.path = "index.html";
-    ctx.Config.root = "public";
-    ctx.response_body = "test";
-    ctx.Config.error_pages[404] = "error_404.html";
-    ctx.Config.error_pages[403] = "error_403.html";
-    ctx.Config.error_pages[500] = "error_500.html";
+// int main(void)
+// {
+//     ClientContext ctx(5);
+//     ctx.path = "index.html";
+//     ctx.Config.root = "public";
+//     ctx.response_body = "test";
+//     ctx.Config.error_pages[404] = "error_404.html";
+//     ctx.Config.error_pages[403] = "error_403.html";
+//     ctx.Config.error_pages[500] = "error_500.html";
     
-    PostMethod(ctx);
-    //debug
-    return 0;
-}
+//     PostMethod(ctx);
+//     //debug
+//     return 0;
+// }
 
 void    PostMethod(ClientContext &ctx) {
     int file_index = ctx.path.find_last_of("/") + 1;

@@ -24,7 +24,7 @@ class RequestParser
 		bool _is_valid;
 
 	public:
-		RequestParser(const std::string &request, ClientContext &client); //clientContext.raw_buffer ClientContext
+		RequestParser(const std::string &request); //clientContext.raw_buffer ClientContext
 		~RequestParser();
 
 		//getter is valid

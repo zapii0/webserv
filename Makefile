@@ -1,28 +1,20 @@
-C++ = c++
+NAME = webserv
+SRCS = src/config/Parser.cpp src/config/ValidateConfig.cpp src/server/Poller.cpp src/server/ServerSocket.cpp src/main.cpp src/http/RequestParser.cpp $(addprefix src/Methods/, Method.cpp MethodGet.cpp MethodPost.cpp)
+CXX = c++
+#CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 
-FLAGS = -Wall -Wextra -Werror -std=c++98
-
-NAME = Webserv
-
-SRC = src/main.cpp \
-		src/config/Parser.cpp src/config/ValidateConfig.cpp \
-		src/http/RequestParser.cpp
-
-OBJ = $(SRC:.cpp=.o)
+OBJS = $(SRCS:.cpp=.o)
 
 all: $(NAME)
 
-$(NAME): $(OBJ)
-	$(C++) $(FLAGS) $(OBJ) -o $(NAME)
-
-%.o: %.cpp
-	$(C++) $(FLAGS) -c $< -o $@
+$(NAME): $(OBJS)
+	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
 
 clean:
-	rm -f $(OBJ)
+	rm -f $(OBJS)
 
 fclean: clean
-		rm -f $(NAME)
+	rm -f $(NAME)
 
 re: fclean all
 

@@ -12,6 +12,12 @@
 #include <fcntl.h>
 #include "config/Parser.hpp"
 
+# include <sys/socket.h> // socket() bind() listen() accept() recv() send()
+# include <cstring>
+# include <netinet/in.h> // sockaddr_in
+# include <arpa/inet.h> // inet_ntoa() inet_addr() htons() htonl() ntohs() ntohl()
+# include <poll.h>
+
 enum ClientState {
     READING_HEADERS,
     READING_BODY,

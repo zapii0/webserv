@@ -1,8 +1,8 @@
 #include "../../includes/http/RequestParser.hpp"
 
-RequestParser::RequestParser(const std::string &request, ClientContext &client) : _raw_request(request), _is_valid(true)
+RequestParser::RequestParser(const std::string &request) : _raw_request(request), _is_valid(true)
 {
-	parseRequest(client);
+	// parseRequest(client);
 }
 
 RequestParser::~RequestParser() {}
@@ -149,7 +149,7 @@ Result RequestParser::parseHeaders(ClientContext &client)
 	std::size_t headers_end = _raw_request.find("\r\n\r\n", headers_start);
 	std::string headers_block;
 	if (headers_end == std::string::npos)
-		headers_block = _raw_request.substr(headers_start);
+		headers_block = _raw_request.substr(headers_start); // może tak być? czy zawsze musi być \r\n\r\n na końcu?
 	else
 		headers_block = _raw_request.substr(headers_start, headers_end - headers_start);
 
@@ -238,16 +238,15 @@ Result RequestParser::parseFirstLine(ClientContext &client)
 Result RequestParser::parseRequest(ClientContext &client)
 {
 	Result result;
-
 	result = parseFirstLine(client);
 	if (!_is_valid)
 		return result;
 
-	parseHeaders(client);
+	result = parseHeaders(client);
 	if (!_is_valid)
 		return result;
 
-	parseBody(client);
+	result = parseBody(client);
 	if (!_is_valid)
 		return result;
 
