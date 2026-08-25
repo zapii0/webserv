@@ -6,6 +6,7 @@
 #include <vector>
 #include <map>
 #include <fstream>
+#include <cstdlib>
 
 // struktura do przechowywania pojedynczej ścieżki
 struct LocationConfig
@@ -34,7 +35,7 @@ struct ServerConfig
 	std::map<int, std::string> error_pages;
 	std::vector<LocationConfig> locations;
 
-	ServerConfig() : port(80), client_max_body_size(1048576) {} // wartości domyślne
+	ServerConfig() : port(80), client_max_body_size(1048576) {} // wartości domyślne w razie jakby w pliku konfiguracyjnym nie było informacji o tym
 };
 
 class Parser
