@@ -6,7 +6,7 @@ Poller::Poller(std::vector<ServerConfig> servers)
 	_is_running = false;
 	for (size_t i = 0; i < servers.size(); ++i)
 	{
-		_sockets.emplace_back(servers[i].port);
+		_sockets.push_back(servers[i].port);
 		_sockets[i].bind_n_listenSocket();
 		// std::cout << "Socket " << (i + 1) << ":	fd:	" << _sockets[i].getFd() << "	port:	"<< _sockets[i].getPort() << std::endl; // debug
 		addPollFd(_sockets[i].getFd(), POLLIN);
