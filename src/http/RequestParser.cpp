@@ -7,7 +7,7 @@ RequestParser::RequestParser(const std::string &request, ClientContext &client) 
 
 RequestParser::~RequestParser() {}
 
-void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_start)
+Result RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_start)
 {
 	std::string assembled_body = "";
 	std::size_t current_pos = body_start;
@@ -19,7 +19,7 @@ void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_sta
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return PARSE_ERROR; // PARSE_INCOMPLETE?
 		}
 
 		std::string hex_size_str = _raw_request.substr(current_pos, line_end - current_pos);
@@ -33,7 +33,7 @@ void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_sta
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return PARSE_ERROR; //?
 		}
 
 		current_pos = line_end + 2;
@@ -44,14 +44,14 @@ void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_sta
 		{
 			_is_valid = false;
 			client.status_code = 413; // 413 Payload Too Large
-			return;
+			return PARSE_ERROR;
 		}
 
 		if (current_pos + chunk_size + 2 > _raw_request.length())
 		{
 			_is_valid = false;
 			client.status_code = 400; // ucięte żadanie
-			return;
+			return PARSE_INCOMPLETE;		  // PARSE_ERROR?
 		}
 
 		assembled_body.append(_raw_request.substr(current_pos, chunk_size));
@@ -59,23 +59,25 @@ void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_sta
 	}
 
 	client.request_body = assembled_body;
+	return PARSE_COMPLETE; //?
 }
 
-void RequestParser::parseBody(ClientContext &client)
+Result RequestParser::parseBody(ClientContext &client)
 {
 	std::size_t headers_end = _raw_request.find("\r\n\r\n");
 	if (headers_end == std::string::npos)
-		return; // jesli nie ma podwójnego entera, nie ma body
+	{
+		_is_valid = false;
+		client.status_code = 400;
+		return PARSE_INCOMPLETE;
+	} // jesli nie ma podwójnego entera, nie ma body
 
 	std::size_t body_start = headers_end + 4;
 
 	// obsługa chunked
 	if (client.headers.find("Transfer-Encoding") != client.headers.end() &&
 		client.headers["Transfer-Encoding"] == "chunked")
-	{
-		parseChunkedBody(client, body_start);
-		return;
-	}
+		return parseChunkedBody(client, body_start);
 	// obsluga bez chunked
 	if (client.headers.find("Content-Length") != client.headers.end())
 	{
@@ -84,26 +86,34 @@ void RequestParser::parseBody(ClientContext &client)
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return PARSE_ERROR;
 		}
 		if (content_length == 0)
-			return;
+			return PARSE_COMPLETE;
 
 		if (_raw_request.length() - body_start < (std::size_t)content_length)
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return PARSE_INCOMPLETE; // PARSE_ERROR?
 		}
+		else if (_raw_request.length() - body_start > (std::size_t)content_length)
+		{
+			_is_valid = false;
+			client.status_code = 400;
+			return PARSE_ERROR;
+		}
+
 		if (client.Config.client_max_body_size > 0 && (std::size_t)content_length > client.Config.client_max_body_size)
 		{
 			_is_valid = false;
 			client.status_code = 413; // 413 Payload Too Large
-			return;
+			return PARSE_ERROR;			  // chyba git?
 		}
 
 		client.request_body = _raw_request.substr(body_start, content_length);
 	}
+	return PARSE_COMPLETE;
 }
 
 std::vector<std::string> RequestParser::splitLines(const std::string &block) const
@@ -125,14 +135,14 @@ std::vector<std::string> RequestParser::splitLines(const std::string &block) con
 	return lines;
 }
 
-void RequestParser::parseHeaders(ClientContext &client)
+Result RequestParser::parseHeaders(ClientContext &client)
 {
 	std::size_t headers_start = _raw_request.find("\r\n");
 	if (headers_start == std::string::npos)
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return PARSE_INCOMPLETE;
 	}
 	headers_start += 2; // tu już zaczyna się druga linia Host...
 
@@ -155,7 +165,7 @@ void RequestParser::parseHeaders(ClientContext &client)
 		{
 			_is_valid = false;
 			client.status_code = 400;
-			return;
+			return PARSE_ERROR;
 		}
 		std::string key = line.substr(0, colon);
 		std::string value = line.substr(colon + 1);
@@ -163,6 +173,7 @@ void RequestParser::parseHeaders(ClientContext &client)
 			value.erase(0, 1);
 		client.headers[key] = value;
 	}
+	return PARSE_INCOMPLETE;
 }
 
 std::vector<std::string> RequestParser::splitBySpace(const std::string &line) const
@@ -187,23 +198,23 @@ std::vector<std::string> RequestParser::splitBySpace(const std::string &line) co
 	return tokens;
 }
 
-void RequestParser::parseFirstLine(ClientContext &client)
+Result RequestParser::parseFirstLine(ClientContext &client)
 {
 	std::size_t end_of_first_line = _raw_request.find("\r\n");
 	if (end_of_first_line == std::string::npos)
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return PARSE_INCOMPLETE;
 	}
 	std::string first_line = _raw_request.substr(0, end_of_first_line);
 	std::vector<std::string> tokens = splitBySpace(first_line);
 
-	if (tokens.size() != 3) //metoda, sciezka, wersja
+	if (tokens.size() != 3) // metoda, sciezka, wersja
 	{
 		_is_valid = false;
 		client.status_code = 400;
-		return;
+		return PARSE_ERROR;
 	}
 
 	client.method = tokens[0];
@@ -213,27 +224,32 @@ void RequestParser::parseFirstLine(ClientContext &client)
 	{
 		_is_valid = false;
 		client.status_code = 501; // 501 Not Implemented
-		return;
+		return PARSE_ERROR;
 	}
 	if (http_version != "HTTP/1.1" && http_version != "HTTP/1.0")
 	{
 		_is_valid = false;
 		client.status_code = 505; // 505 HTTP Version Not Supported
-		return;
+		return PARSE_ERROR;
 	}
+	return PARSE_INCOMPLETE;
 }
 
-void RequestParser::parseRequest(ClientContext &client)
+Result RequestParser::parseRequest(ClientContext &client)
 {
-	parseFirstLine(client);
+	Result result;
+
+	result = parseFirstLine(client);
 	if (!_is_valid)
-		return;
+		return result;
 
 	parseHeaders(client);
 	if (!_is_valid)
-		return;
+		return result;
 
 	parseBody(client);
 	if (!_is_valid)
-		return;
+		return result;
+
+	return PARSE_COMPLETE;
 }
