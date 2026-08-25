@@ -8,7 +8,7 @@ Poller::Poller(std::vector<ServerConfig> servers)
 	{
 		_sockets.emplace_back(servers[i].port);
 		_sockets[i].bind_n_listenSocket();
-		std::cout << "Socket " << (i + 1) << ":	fd:	" << _sockets[i].getFd() << "	port:	"<< _sockets[i].getPort() << std::endl;
+		// std::cout << "Socket " << (i + 1) << ":	fd:	" << _sockets[i].getFd() << "	port:	"<< _sockets[i].getPort() << std::endl; // debug
 		addPollFd(_sockets[i].getFd(), POLLIN);
 	}
 
@@ -83,16 +83,28 @@ void	Poller::recvFromClient(int fd)
 		return ;
 	}
 
-	std::cout << "Received: " << buffer << std::endl;
+	// std::cout << "Received: " << buffer << std::endl; // debug
 
 	_clients.at(fd).raw_buffer += buffer;
 
 	// check if the recv is done
 	RequestParser	CheckRequest(_clients.at(fd).raw_buffer);
-	Result	check = CheckRequest.parseRequest(_clients.at(fd));
-	// if (CheckRequest.parseRequest(_clients.at(fd)) == COMPLETE)
-	std::cout << "result: " << check << std::endl;
-	if (check == COMPLETE)
+	Result	result = CheckRequest.parseRequest(_clients.at(fd));
+	switch (result) // debug
+	{
+	case INCOMPLETE:
+		std::cout << "INCOMPLETE" << std::endl;
+		break;
+	case COMPLETE:
+		std::cout << "COMPLETE" << std::endl;
+		break;
+	case ERROR:
+		std::cout << "ERROR" << std::endl;
+		break;
+	default:
+		break;
+	}
+	if (result == COMPLETE)
 	{
 		// Headers are complete.
 		// _clients[fd].setState(WRITING_RESPONSE);
@@ -106,9 +118,6 @@ void	Poller::recvFromClient(int fd)
 			}
 		}
 	}
-
-	// Headers aren't complete yet.
-	// Keep POLLIN and recv more.
 }
 
 void	Poller::sendToClient(int fd)
@@ -117,19 +126,17 @@ void	Poller::sendToClient(int fd)
 	
 	std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 65\r\n\r\nHello I'm under the water, please help me! It's too much raining!";
 	// std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
-	// The send() function is used to transmit a message to another socket. It is typically used with connection-oriented sockets (e.g., TCP) to send data to a connected peer.
 	_clients.at(fd).addBytesSent(send(fd, response.c_str(), strlen(response.c_str()), 0));
+	
 	// check if all response is sent
-	std::cout << response.size() << " " << _clients.at(fd).getBytesSent() << std::endl;
+	// std::cout << response.size() << " " << _clients.at(fd).getBytesSent() << std::endl; //debug
 
 	if (response.size() == _clients.at(fd).getBytesSent())
 	{
-		// depends if its keep-alive or not
 		// std::cout << "\nall sent\n";
-		close(fd); // not sure if i should close a connection everytime
+		close(fd); // depends if its keep-alive or not
 		removePollFd(fd);
-		// rm from clients and reset everything
-		_clients.at(fd).addBytesSent(- _clients.at(fd).getBytesSent()); // tmp
+		_clients.erase(fd);
 	}
 	else
 		std::cout << "\nstill sending...\n";
@@ -163,7 +170,5 @@ void	Poller::runPollLoop()
 					sendToClient(fd);
 			}
         }
-		// add / remove fds in poll struct based on a clients container
-		// addPollFd(clientFd, POLLIN);
 	}
 }
