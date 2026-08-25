@@ -31,6 +31,7 @@ class RequestParser
 		std::vector<std::string> splitLines(const std::string &block) const;
 
 		void parseBody(ClientContext &client);
+		void parseChunkedBody(ClientContext &client, std::size_t body_start);
 };
 
 #endif

@@ -7,37 +7,103 @@ RequestParser::RequestParser(const std::string &request, ClientContext &client) 
 
 RequestParser::~RequestParser() {}
 
+void RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_start)
+{
+	std::string assembled_body = "";
+	std::size_t current_pos = body_start;
+
+	while (current_pos < _raw_request.length())
+	{
+		std::size_t line_end = _raw_request.find("\r\n", current_pos);
+		if (line_end == std::string::npos)
+		{
+			_is_valid = false;
+			client.status_code = 400;
+			return;
+		}
+
+		std::string hex_size_str = _raw_request.substr(current_pos, line_end - current_pos);
+		std::size_t chunk_size = 0;
+		std::stringstream ss;
+
+		ss << std::hex << hex_size_str;
+		ss >> chunk_size;
+
+		if (ss.fail())
+		{
+			_is_valid = false;
+			client.status_code = 400;
+			return;
+		}
+
+		current_pos = line_end + 2;
+
+		if (chunk_size == 0) // koniec przesyłania (ostatni pusty chunk)
+			break;
+		if (client.Config.client_max_body_size > 0 && assembled_body.length() + chunk_size > client.Config.client_max_body_size)
+		{
+			_is_valid = false;
+			client.status_code = 413; // 413 Payload Too Large
+			return;
+		}
+
+		if (current_pos + chunk_size + 2 > _raw_request.length())
+		{
+			_is_valid = false;
+			client.status_code = 400; // ucięte żadanie
+			return;
+		}
+
+		assembled_body.append(_raw_request.substr(current_pos, chunk_size));
+		current_pos += chunk_size + 2;
+	}
+
+	client.request_body = assembled_body;
+}
+
 void RequestParser::parseBody(ClientContext &client)
 {
-	if (client.headers.find("Content-Length") == client.headers.end())
-		return;
-	int content_length = std::atoi(client.headers["Content-Length"].c_str());
-    if (content_length < 0)
-    {
-        _is_valid = false;
-        client.status_code = 400;
-        return;
-    }
-	if (content_length == 0)
-        return;
-
 	std::size_t headers_end = _raw_request.find("\r\n\r\n");
-    if (headers_end == std::string::npos)
-    {
-        _is_valid = false;
-        client.status_code = 400;
-        return;
-    }
+	if (headers_end == std::string::npos)
+		return; // jesli nie ma podwójnego entera, nie ma body
 
 	std::size_t body_start = headers_end + 4;
-	if (_raw_request.length() - body_start < (std::size_t)content_length)
-    {
-        _is_valid = false;
-        client.status_code = 400;
-        return;
-    }
 
-    client.response_body = _raw_request.substr(body_start, content_length);
+	// obsługa chunked
+	if (client.headers.find("Transfer-Encoding") != client.headers.end() &&
+		client.headers["Transfer-Encoding"] == "chunked")
+	{
+		parseChunkedBody(client, body_start);
+		return;
+	}
+	// obsluga bez chunked
+	if (client.headers.find("Content-Length") != client.headers.end())
+	{
+		int content_length = std::atoi(client.headers["Content-Length"].c_str());
+		if (content_length < 0)
+		{
+			_is_valid = false;
+			client.status_code = 400;
+			return;
+		}
+		if (content_length == 0)
+			return;
+
+		if (_raw_request.length() - body_start < (std::size_t)content_length)
+		{
+			_is_valid = false;
+			client.status_code = 400;
+			return;
+		}
+		if (client.Config.client_max_body_size > 0 && (std::size_t)content_length > client.Config.client_max_body_size)
+		{
+			_is_valid = false;
+			client.status_code = 413; // 413 Payload Too Large
+			return;
+		}
+
+		client.request_body = _raw_request.substr(body_start, content_length);
+	}
 }
 
 std::vector<std::string> RequestParser::splitLines(const std::string &block) const
@@ -133,7 +199,7 @@ void RequestParser::parseFirstLine(ClientContext &client)
 	std::string first_line = _raw_request.substr(0, end_of_first_line);
 	std::vector<std::string> tokens = splitBySpace(first_line);
 
-	if (tokens.size() != 3)
+	if (tokens.size() != 3) //metoda, sciezka, wersja
 	{
 		_is_valid = false;
 		client.status_code = 400;
@@ -142,6 +208,19 @@ void RequestParser::parseFirstLine(ClientContext &client)
 
 	client.method = tokens[0];
 	client.path = tokens[1];
+	std::string http_version = tokens[2];
+	if (client.method != "GET" && client.method != "POST" && client.method != "DELETE")
+	{
+		_is_valid = false;
+		client.status_code = 501; // 501 Not Implemented
+		return;
+	}
+	if (http_version != "HTTP/1.1" && http_version != "HTTP/1.0")
+	{
+		_is_valid = false;
+		client.status_code = 505; // 505 HTTP Version Not Supported
+		return;
+	}
 }
 
 void RequestParser::parseRequest(ClientContext &client)

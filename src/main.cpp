@@ -1,58 +1,79 @@
+#include <iostream>
+#include <string>
+#include <vector>
 #include "../includes/config/Parser.hpp"
 #include "../includes/ClientContext.hpp"
 #include "../includes/http/RequestParser.hpp"
 
 int main(int argc, char **argv)
 {
-	if (argc != 2)
+	std::string config_file = "config/default.conf";
+	if (argc == 2)
 	{
-		std::cerr << "Usage: " << argv[0] << " <config.conf>" << std::endl;
+		config_file = argv[1];
+	}
+	else if (argc > 2)
+	{
+		std::cerr << "Usage: " << argv[0] << " [config_file.conf]" << std::endl;
 		return 1;
 	}
-    std::string raw_test_request = 
-        "POST /api/login HTTP/1.1\r\n"
-        "Host: 127.0.0.1:8080\r\n"
-        "User-Agent: curl/8.4.0\r\n"
-        "Accept: */*\r\n"
-        "Content-Type: application/x-www-form-urlencoded\r\n"
-        "Content-Length: 17\r\n"
-        "\r\n"
-        "user=sorbiii&id=42";
 
-    int dummy_fd = 1;
-    ClientContext client(dummy_fd);
-    client.raw_buffer = raw_test_request;
+	try
+	{
+		// 1. Parsowanie pliku konfiguracyjnego
+		std::cout << "--- PARSOWANIE KONFIGURACJI ---" << std::endl;
+		Parser config_parser(config_file);
+		std::vector<ServerConfig> servers = config_parser.parse();
 
-    std::cout << "--- PRZED PARSOWANIEM ---" << std::endl;
-    std::cout << "Metoda: [" << client.method << "]" << std::endl;
-    std::cout << "Ścieżka: [" << client.path << "]" << std::endl;
-    std::cout << "Liczba nagłówków: " << client.headers.size() << std::endl;
-    std::cout << "Body: [" << client.response_body << "]" << std::endl;
-    std::cout << "Status code: " << client.status_code << std::endl;
+		if (servers.empty())
+		{
+			std::cerr << "Błąd: Brak skonfigurowanych serwerów!" << std::endl;
+			return 1;
+		}
 
-    // Odpalamy parser (wywoła najpierw pierwszą linię, nagłówki i body)
-    RequestParser parser(client.raw_buffer, client);
+		std::cout << "[SUKCES] Wczytano serwerów: " << servers.size() << std::endl;
+		std::cout << "Limit body z configu: " << servers[0].client_max_body_size << "\n" << std::endl;
 
-    std::cout << "\n--- PO PARSOWANIU ---" << std::endl;
-    std::cout << "Metoda: [" << client.method << "]" << std::endl;
-    std::cout << "Ścieżka: [" << client.path << "]" << std::endl;
-    std::cout << "Status code: " << client.status_code << std::endl;
-    
-    // --- DEBUG BODY ---
-    std::cout << "Body: [" << client.response_body << "]" << std::endl;
-    // ------------------
+		// 2. Tworzenie klienta i podpięcie konfiguracji
+		int dummy_fd = 1;
+		ClientContext client(dummy_fd);
+		
+		// PRZEKAZANIE KONFIGURACJI: Tutaj serwer (np. po accept()) przypisuje klientowi właściwy config!
+		client.Config = servers[0]; 
 
-    // Wypisujemy sparsowane nagłówki z mapy client.headers
-    std::cout << "\n--- SPARSOWANE NAGŁÓWKI (`client.headers`) ---" << std::endl;
-    for (std::map<std::string, std::string>::const_iterator it = client.headers.begin(); it != client.headers.end(); ++it) {
-        std::cout << "Klucz: [" << it->first << "] | Wartość: [" << it->second << "]" << std::endl;
-    }
+		// 3. Symulacja żądania HTTP (Chunked)
+		std::string raw_test_request = 
+			"POST /upload HTTP/1.1\r\n"
+			"Host: 127.0.0.1:8080\r\n"
+			"Transfer-Encoding: chunked\r\n"
+			"\r\n"
+			"3\r\n"
+			"Hel\r\n"
+			"3\r\n"
+			"lo \r\n"
+			"3\r\n"
+			"42!\r\n"
+			"0\r\n"
+			"\r\n";
 
-    // if (parser.is_Valid()) {
-    //     std::cout << "\n[SUKCES] Request jest poprawny!" << std::endl;
-    // } else {
-    //     std::cout << "\n[BŁĄD] Request niepoprawny! Kod błędu: " << client.status_code << std::endl;
-    // }
-    
-    return 0;
+		client.raw_buffer = raw_test_request;
+
+		std::cout << "--- PRZED PARSOWANIEM ŻĄDANIA ---" << std::endl;
+		std::cout << "Początkowe Body: [" << client.request_body << "]" << std::endl;
+
+		// 4. Odpalenie parsera żądania
+		RequestParser request_parser(client.raw_buffer, client);
+
+		std::cout << "\n--- PO PARSOWANIU ŻĄDANIA ---" << std::endl;
+		std::cout << "Metoda: [" << client.method << "]" << std::endl;
+		std::cout << "Status code: " << client.status_code << std::endl;
+		std::cout << "Złożone Body: [" << client.request_body << "]" << std::endl;
+	}
+	catch (const std::exception &e)
+	{
+		std::cerr << "\n[CRITICAL ERROR] Wyjątek: " << e.what() << std::endl;
+		return 1;
+	}
+
+	return 0;
 }
