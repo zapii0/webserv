@@ -7,7 +7,7 @@
 
 class ClientContext;
 
-
+void    ExecMethods(ClientContext &ctx);
 // Method Get
 void    BuildHeaders(ClientContext& ctx, std::string full_path);
 bool    isPathSafe(std::string full_path);
