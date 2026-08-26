@@ -18,6 +18,7 @@ private:
 	std::map<int, ClientContext> _clients;// pointer or not pointer
 	std::vector<ServerSocket> _sockets;
 	bool	_is_running;
+	std::vector<ServerConfig> _servers_config;
 
 	bool isListeningSocket(int fd) const;
 
@@ -28,6 +29,8 @@ private:
 
     void addPollFd(int fd, short events);
     void removePollFd(int fd);
+
+	ServerConfig	findServerConfig(int fd);
 
 public:
 	Poller(std::vector<ServerConfig> servers);

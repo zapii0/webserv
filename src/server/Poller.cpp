@@ -1,9 +1,11 @@
 #include "../../includes/server/Poller.hpp"
 #include "../../includes/http/RequestParser.hpp"
+#include "../../includes/Methods.hpp"
 
 Poller::Poller(std::vector<ServerConfig> servers)
 {
 	_is_running = false;
+	_servers_config = servers;
 	for (size_t i = 0; i < servers.size(); ++i)
 	{
 		_sockets.push_back(servers[i].port);
@@ -41,6 +43,26 @@ void Poller::addPollFd(int fd, short events)
 	_pollfds.push_back(pfd);
 }
 
+ServerConfig Poller::findServerConfig(int fd)
+{
+	int	port;
+	for (size_t i = 0; i < _sockets.size(); i++)
+	{
+		if (_sockets[i].getFd() == fd)
+		{
+			port = _sockets[i].getPort();
+		}
+	}
+	for (size_t i = 0; i < _servers_config.size(); i++)
+	{
+		if (_servers_config[i].port == port)
+		{
+			return _servers_config[i];
+		}
+	}
+	throw std::runtime_error("Config not found");
+}
+
 void	Poller::handleListeningSocket(int fd)
 {
 	std::cout << "\033[1;31m" << "server " << fd << " is ready to accept" << "\033[0m" << std::endl;
@@ -52,7 +74,8 @@ void	Poller::handleListeningSocket(int fd)
 	}
 
     _clients.insert(std::pair<int, ClientContext>(clientFd, ClientContext(clientFd)));
-
+	_clients.at(clientFd).Config = findServerConfig(fd);
+	std::cout << _clients.at(clientFd).Config.root << std::endl;
 	addPollFd(clientFd, POLLIN);
 }
 
@@ -83,7 +106,7 @@ void	Poller::recvFromClient(int fd)
 		return ;
 	}
 
-	// std::cout << "Received: " << buffer << std::endl; // debug
+	std::cout << "Received: " << buffer << std::endl; // debug
 
 	_clients.at(fd).raw_buffer += buffer;
 
@@ -109,6 +132,7 @@ void	Poller::recvFromClient(int fd)
 		// Headers are complete.
 		// _clients[fd].setState(WRITING_RESPONSE);
 		// create a response
+		ExecMethods(_clients.at(fd));
 		for (size_t i = 0; i < _pollfds.size(); ++i)
 		{
 			if (_pollfds[i].fd == fd)
@@ -124,8 +148,8 @@ void	Poller::sendToClient(int fd)
 {
 	std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
 	
-	std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 65\r\n\r\nHello I'm under the water, please help me! It's too much raining!";
-	// std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
+	// std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 65\r\n\r\nHello I'm under the water, please help me! It's too much raining!";
+	std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
 	_clients.at(fd).addBytesSent(send(fd, response.c_str(), strlen(response.c_str()), 0));
 	
 	// check if all response is sent
