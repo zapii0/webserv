@@ -15,15 +15,14 @@ class Poller
 private:
 
 	std::vector<struct pollfd> _pollfds;
-	std::map<int, ClientContext> _clients;// pointer or not pointer
+	std::map<int, ClientContext> _clients;
 	std::vector<ServerSocket> _sockets;
 	bool	_is_running;
 	std::vector<ServerConfig> _servers_config;
 
 	bool isListeningSocket(int fd) const;
 
-	void handleListeningSocket(int fd);
-    // void handleClientSocket(int fd);
+	void	handleListeningSocket(int fd);
 	void	recvFromClient(int fd);
 	void	sendToClient(int fd);
 

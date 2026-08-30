@@ -45,6 +45,7 @@ class ClientContext {
         int status_code;
         std::string response_headers;
         std::string response_body;
+		std::string	response_left;
 
         int cgi_pipe_in[2];
         int cgi_pipe_out[2];

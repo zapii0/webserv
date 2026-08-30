@@ -14,15 +14,20 @@ Poller::Poller(std::vector<ServerConfig> servers)
 		addPollFd(_sockets[i].getFd(), POLLIN);
 	}
 
-	for (size_t i = 0; i < _pollfds.size(); ++i)
-	{
-		std::cout << _pollfds[i].fd <<_pollfds[i].events << _pollfds[i].revents << std::endl;
-	}
+	// for (size_t i = 0; i < _pollfds.size(); ++i) //debug
+	// {
+	// 	std::cout << _pollfds[i].fd <<_pollfds[i].events << _pollfds[i].revents << std::endl;
+	// }
 }
 
 Poller::~Poller() {}
 
-bool Poller::isListeningSocket(int fd) const
+
+// ******************************************************************************************* //
+// HELPERS																					 * //
+// ******************************************************************************************* //
+
+bool Poller::isListeningSocket(int fd) const // checks whether this fd is a server socket
 {
 	for (size_t i = 0; i < _sockets.size(); i++)
 	{
@@ -32,7 +37,7 @@ bool Poller::isListeningSocket(int fd) const
 	return (false);
 }
 
-void Poller::addPollFd(int fd, short events)
+void Poller::addPollFd(int fd, short events) // adds new fd to poll fds
 {
 	struct pollfd pfd;
 
@@ -43,7 +48,19 @@ void Poller::addPollFd(int fd, short events)
 	_pollfds.push_back(pfd);
 }
 
-ServerConfig Poller::findServerConfig(int fd)
+void	Poller::removePollFd(int fd) // removes fd from poll fds
+{
+	for (size_t i = 0; i < _pollfds.size(); ++i)
+	{
+		if (_pollfds[i].fd == fd)
+		{
+			_pollfds.erase(_pollfds.begin() + i);
+			return ;
+		}
+	}
+}
+
+ServerConfig Poller::findServerConfig(int fd) // searches which config is needed for this fd
 {
 	int	port;
 	for (size_t i = 0; i < _sockets.size(); i++)
@@ -63,32 +80,26 @@ ServerConfig Poller::findServerConfig(int fd)
 	throw std::runtime_error("Config not found");
 }
 
-void	Poller::handleListeningSocket(int fd)
+// ******************************************************************************************* //
+// accept, receive, send																	 * //
+// ******************************************************************************************* //
+
+void	Poller::handleListeningSocket(int fd) // accepting client
 {
 	std::cout << "\033[1;31m" << "server " << fd << " is ready to accept" << "\033[0m" << std::endl;
 	int clientFd = accept(fd, NULL, NULL);
 	if (clientFd < 0)
 	{
+		if (errno == EAGAIN || errno == EWOULDBLOCK)
+			return ;
 		std::cerr << "Failed to accept connection." << std::endl;
-		return;
+		return ;
 	}
+	ServerSocket::setNonBlocking(clientFd);
 
     _clients.insert(std::pair<int, ClientContext>(clientFd, ClientContext(clientFd)));
 	_clients.at(clientFd).Config = findServerConfig(fd);
-	std::cout << _clients.at(clientFd).Config.root << std::endl;
 	addPollFd(clientFd, POLLIN);
-}
-
-void	Poller::removePollFd(int fd)
-{
-	for (size_t i = 0; i < _pollfds.size(); ++i)
-	{
-		if (_pollfds[i].fd == fd)
-		{
-			_pollfds.erase(_pollfds.begin() + i);
-			return ;
-		}
-	}
 }
 
 void	Poller::recvFromClient(int fd)
@@ -99,10 +110,24 @@ void	Poller::recvFromClient(int fd)
 
 	int bytes_read = recv(fd, buffer, sizeof(buffer), 0); // The recv() function is used to receive messages from a socket. It is typically used with connection-oriented sockets (e.g., TCP) to receive data from a connected peer.
 	
+
+	if (bytes_read == 0)
+	{
+		std::cout << "client disconnected\n";
+		close(fd);
+		removePollFd(fd);
+		_clients.erase(fd);
+		return ;
+	}
+
 	if (bytes_read < 0)
 	{
-		std::cerr << "Failed to read from socket." << std::endl;
+		if (errno == EAGAIN || errno == EWOULDBLOCK) // The operation would block, but there is no data available right now.
+			return;
+		std::cerr << "Failed to read from socket: " << strerror(errno) << std::endl;
 		close(fd);
+		removePollFd(fd);
+		_clients.erase(fd);
 		return ;
 	}
 
@@ -133,6 +158,7 @@ void	Poller::recvFromClient(int fd)
 		// _clients[fd].setState(WRITING_RESPONSE);
 		// create a response
 		ExecMethods(_clients.at(fd));
+		_clients.at(fd).response_left = _clients.at(fd).response_headers + _clients.at(fd).response_body;
 		for (size_t i = 0; i < _pollfds.size(); ++i)
 		{
 			if (_pollfds[i].fd == fd)
@@ -149,13 +175,30 @@ void	Poller::sendToClient(int fd)
 	std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
 	
 	// std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 65\r\n\r\nHello I'm under the water, please help me! It's too much raining!";
-	std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
-	_clients.at(fd).addBytesSent(send(fd, response.c_str(), strlen(response.c_str()), 0));
-	
+	// std::string	response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
+	ssize_t sent = send(fd, _clients.at(fd).response_left.c_str(), _clients.at(fd).response_left.size(), 0);
+	if (sent < 0)
+	{
+		if (errno == EAGAIN || errno == EWOULDBLOCK)
+			return;
+		std::cerr << "send failed: " << strerror(errno) << std::endl;
+		close(fd);
+		removePollFd(fd);
+		_clients.erase(fd);
+		return ;
+	}
+	if (sent == 0)
+	{
+		close(fd);
+		removePollFd(fd);
+		_clients.erase(fd);
+		return;
+	}
+	_clients.at(fd).response_left.erase(0, sent);
 	// check if all response is sent
 	// std::cout << response.size() << " " << _clients.at(fd).getBytesSent() << std::endl; //debug
 
-	if (response.size() == _clients.at(fd).getBytesSent())
+	if (_clients.at(fd).response_left.empty())
 	{
 		// std::cout << "\nall sent\n";
 		close(fd); // depends if its keep-alive or not
@@ -166,6 +209,10 @@ void	Poller::sendToClient(int fd)
 		std::cout << "\nstill sending...\n";
 }
 
+// ******************************************************************************************* //
+// MAIN LOOP																				 * //
+// ******************************************************************************************* //
+
 void	Poller::runPollLoop()
 {
 	_is_running = true;
@@ -174,9 +221,9 @@ void	Poller::runPollLoop()
 		int result = poll(&_pollfds[0], _pollfds.size(), -1); // -1 means infinite blocking - no timeout
 		if (result < 0)
         {
-            // handle error
-			throw std::runtime_error("poll error"); // idk if exception here is ok
-            continue;
+			if (errno == EINTR)
+				continue;
+			throw std::runtime_error("poll error");
         }
 		for (size_t i = 0; i < _pollfds.size(); ++i)
         {
