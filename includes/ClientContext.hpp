@@ -11,12 +11,14 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <ctime>
+#include <cstdio>
+#include <sstream>
 #include "config/Parser.hpp"
 
-# include <sys/socket.h> // socket() bind() listen() accept() recv() send()
+# include <sys/socket.h>
 # include <cstring>
-# include <netinet/in.h> // sockaddr_in
-# include <arpa/inet.h> // inet_ntoa() inet_addr() htons() htonl() ntohs() ntohl()
+# include <netinet/in.h>
+# include <arpa/inet.h>
 # include <poll.h>
 
 enum ClientState {
@@ -50,7 +52,7 @@ class ClientContext {
         std::string response_body;
         std::string response_left;
 
-        int cgi_pipe_in[2];
+        // Używamy tylko potoku do odczytu danych z CGI
         int cgi_pipe_out[2];
         std::string cgi_raw_output;
         time_t cgi_start_time;
@@ -66,15 +68,19 @@ class ClientContext {
               cgi_raw_output(""),
               cgi_start_time(0)
         {
-            cgi_pipe_in[0] = -1; cgi_pipe_in[1] = -1;
-            cgi_pipe_out[0] = -1; cgi_pipe_out[1] = -1;
+            cgi_pipe_out[0] = -1; 
+            cgi_pipe_out[1] = -1;
         }
 
         ~ClientContext() {
-            if (cgi_pipe_in[0] != -1) close(cgi_pipe_in[0]);
-            if (cgi_pipe_in[1] != -1) close(cgi_pipe_in[1]);
+            // Zamknięcie potoków wyjściowych
             if (cgi_pipe_out[0] != -1) close(cgi_pipe_out[0]);
             if (cgi_pipe_out[1] != -1) close(cgi_pipe_out[1]);
+
+            // Automatyczne usunięcie pliku tymczasowego po zakończeniu żądania
+            std::stringstream ss;
+            ss << "/tmp/webserv_cgi_in_" << _client_fd;
+            std::remove(ss.str().c_str());
         }
 
         int getClientFd() const { return _client_fd; }

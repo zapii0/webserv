@@ -65,7 +65,21 @@ void ExecCgi(ClientContext &ctx, const std::string &script_path, const std::stri
         return;
     }
 
-    if (pipe(ctx.cgi_pipe_in) < 0 || pipe(ctx.cgi_pipe_out) < 0) {
+    // 1. Zapis ciała zapytania do pliku dyskowego (zwolnione z reguł poll())
+    std::stringstream tmp_name_ss;
+    tmp_name_ss << "/tmp/webserv_cgi_in_" << ctx.getClientFd();
+    std::string tmp_in_file = tmp_name_ss.str();
+
+    if (!ctx.request_body.empty()) {
+        int tmp_fd = open(tmp_in_file.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0666);
+        if (tmp_fd >= 0) {
+            write(tmp_fd, ctx.request_body.c_str(), ctx.request_body.size());
+            close(tmp_fd);
+        }
+    }
+
+    // 2. Pipe używamy WYŁĄCZNIE do odczytywania wyniku skryptu
+    if (pipe(ctx.cgi_pipe_out) < 0) {
         ctx.status_code = 500;
         errorPageGetter(ctx);
         BuildHeaders(ctx, script_path);
@@ -73,13 +87,10 @@ void ExecCgi(ClientContext &ctx, const std::string &script_path, const std::stri
     }
 
     fcntl(ctx.cgi_pipe_out[0], F_SETFL, O_NONBLOCK);
-    fcntl(ctx.cgi_pipe_in[1], F_SETFL, O_NONBLOCK);
 
     pid_t pid = fork();
     if (pid < 0) {
-        close(ctx.cgi_pipe_in[0]); close(ctx.cgi_pipe_in[1]);
         close(ctx.cgi_pipe_out[0]); close(ctx.cgi_pipe_out[1]);
-        ctx.cgi_pipe_in[0] = ctx.cgi_pipe_in[1] = -1;
         ctx.cgi_pipe_out[0] = ctx.cgi_pipe_out[1] = -1;
         ctx.status_code = 500;
         errorPageGetter(ctx);
@@ -87,18 +98,29 @@ void ExecCgi(ClientContext &ctx, const std::string &script_path, const std::stri
         return;
     }
 
-    if (pid == 0) {
+    if (pid == 0) { // Child process
         size_t last_slash = script_path.find_last_of("/");
         if (last_slash != std::string::npos) {
             std::string dir = script_path.substr(0, last_slash);
             chdir(dir.c_str());
         }
 
-        dup2(ctx.cgi_pipe_in[0], STDIN_FILENO);
-        dup2(ctx.cgi_pipe_out[1], STDOUT_FILENO);
+        // 3. Skrypt czyta ze zrzuconego pliku, zamiast z zablokowanego pipe'a
+        if (!ctx.request_body.empty()) {
+            int tmp_fd = open(tmp_in_file.c_str(), O_RDONLY);
+            if (tmp_fd >= 0) {
+                dup2(tmp_fd, STDIN_FILENO);
+                close(tmp_fd);
+            }
+        } else {
+            int null_fd = open("/dev/null", O_RDONLY);
+            if (null_fd >= 0) {
+                dup2(null_fd, STDIN_FILENO);
+                close(null_fd);
+            }
+        }
 
-        close(ctx.cgi_pipe_in[0]);
-        close(ctx.cgi_pipe_in[1]);
+        dup2(ctx.cgi_pipe_out[1], STDOUT_FILENO);
         close(ctx.cgi_pipe_out[0]);
         close(ctx.cgi_pipe_out[1]);
         if (ctx.getClientFd() != -1)
@@ -151,16 +173,9 @@ void ExecCgi(ClientContext &ctx, const std::string &script_path, const std::stri
         exit(1);
     }
 
-    close(ctx.cgi_pipe_in[0]);
-    ctx.cgi_pipe_in[0] = -1;
+    // Parent process
     close(ctx.cgi_pipe_out[1]);
     ctx.cgi_pipe_out[1] = -1;
-
-    if (!ctx.request_body.empty()) {
-        write(ctx.cgi_pipe_in[1], ctx.request_body.c_str(), ctx.request_body.size());
-    }
-    close(ctx.cgi_pipe_in[1]);
-    ctx.cgi_pipe_in[1] = -1;
 
     ctx.setCgiPid(pid);
     ctx.setIsCgi(true);
