@@ -68,6 +68,7 @@ void    BuildHeaders(ClientContext& ctx, std::string full_path) {
     ctx.response_headers = "HTTP/1.1 " + status_ss.str() + " " + status_msg + "\r\n";
     ctx.response_headers += "Content-Type: " + mimeType + "\r\n";
     ctx.response_headers += "Content-Length: " + len_ss.str() + "\r\n";
+    ctx.response_headers += "Connection: close\r\n";
     ctx.response_headers += "\r\n";
 }
 

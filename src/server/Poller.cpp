@@ -276,13 +276,64 @@ void Poller::checkCgiTimeouts()
 void Poller::sendToClient(int fd)
 {
     std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
-    
-    std::string response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
-    ssize_t sent = send(fd, response.c_str() + _clients.at(fd).getBytesSent(), response.size() - _clients.at(fd).getBytesSent(), 0);
-    if (sent > 0)
-        _clients.at(fd).addBytesSent(sent);
 
-    if (response.size() == _clients.at(fd).getBytesSent() || sent <= 0)
+    std::string response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
+    size_t offset = _clients.at(fd).getBytesSent();
+    size_t remaining = response.size() - offset;
+
+    if (remaining == 0)
+    {
+        if (_clients.at(fd).isCgi())
+        {
+            if (_clients.at(fd).getCgiPid() > 0)
+            {
+                kill(_clients.at(fd).getCgiPid(), SIGKILL);
+                waitpid(_clients.at(fd).getCgiPid(), NULL, WNOHANG);
+            }
+            int pipe_fd = _clients.at(fd).cgi_pipe_out[0];
+            if (pipe_fd != -1)
+            {
+                close(pipe_fd);
+                removePollFd(pipe_fd);
+                _pipe_to_client_fd.erase(pipe_fd);
+            }
+        }
+        close(fd);
+        removePollFd(fd);
+        _clients.erase(fd);
+        return ;
+    }
+
+    ssize_t sent = send(fd, response.c_str() + offset, remaining, 0);
+    if (sent > 0)
+        _clients.at(fd).addBytesSent(static_cast<size_t>(sent));
+    else if (sent == -1 && (errno == EAGAIN || errno == EWOULDBLOCK))
+        return ;
+    else
+    {
+        std::cerr << "send failed: " << std::strerror(errno) << std::endl;
+        if (_clients.at(fd).isCgi())
+        {
+            if (_clients.at(fd).getCgiPid() > 0)
+            {
+                kill(_clients.at(fd).getCgiPid(), SIGKILL);
+                waitpid(_clients.at(fd).getCgiPid(), NULL, WNOHANG);
+            }
+            int pipe_fd = _clients.at(fd).cgi_pipe_out[0];
+            if (pipe_fd != -1)
+            {
+                close(pipe_fd);
+                removePollFd(pipe_fd);
+                _pipe_to_client_fd.erase(pipe_fd);
+            }
+        }
+        close(fd);
+        removePollFd(fd);
+        _clients.erase(fd);
+        return ;
+    }
+
+    if (response.size() == _clients.at(fd).getBytesSent())
     {
         if (_clients.at(fd).isCgi())
         {
