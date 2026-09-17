@@ -294,6 +294,7 @@ void Poller::sendToClient(int fd)
     size_t offset = _clients.at(fd).getBytesSent();
     size_t remaining = response.size() - offset;
 
+    std::cout << "Response:\n" << response << std::endl;
     if (remaining == 0)
     {
         if (_clients.at(fd).isCgi())

@@ -215,7 +215,7 @@ Result RequestParser::parseFirstLine(ClientContext &client)
     if (client.method != "GET" && client.method != "POST" && client.method != "DELETE")
     {
         _is_valid = false;
-        client.status_code = 501;
+        client.status_code = 405; //or 501 Not Implemented
         return PARSE_ERROR;
     }
 
