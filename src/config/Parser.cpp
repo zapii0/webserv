@@ -50,6 +50,14 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 			std::string new_str = line.substr(space + 1);
 			location.default_file = trim(new_str);
 		}
+		else if (word == "root")
+		{
+			std::string new_str = line.substr(space + 1);
+			new_str = trim(new_str);
+			if (!new_str.empty() && new_str[new_str.size() - 1] == ';')
+				new_str.resize(new_str.size() - 1);
+			location.root = trim(new_str);
+		}
 		else if (word == "allowed_methods")
 		{
 			std::string new_str = line.substr(space + 1);

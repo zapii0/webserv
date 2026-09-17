@@ -20,6 +20,7 @@ struct LocationConfig
 
 	std::string cgi_ext;
 	std::string cgi_path;
+	std::string root;
 
 	LocationConfig() : autoindex(false), return_code(0) {}// konstruktor domyślny
 };
