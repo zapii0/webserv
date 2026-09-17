@@ -102,6 +102,7 @@ void Poller::recvFromClient(int fd)
     
     char buffer[1024] = {0};
 
+    _clients.at(fd).last_activity = time(NULL);
     int bytes_read = recv(fd, buffer, sizeof(buffer) - 1, 0);
     
     if (bytes_read <= 0)
@@ -135,9 +136,11 @@ void Poller::recvFromClient(int fd)
 
     RequestParser CheckRequest(_clients.at(fd).raw_buffer);
     Result result = CheckRequest.parseRequest(_clients.at(fd));
-    
+    // std::cout << "Raw request: " << _clients.at(fd).raw_buffer << std::endl;
     if (result == PARSE_COMPLETE)
     {
+        std::cout << "\033[1;31m" << "request parsed successfully" << "\033[0m" << std::endl;
+        std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
         ExecMethods(_clients.at(fd));
         if (_clients.at(fd).isCgi())
         {
@@ -162,6 +165,7 @@ void Poller::recvFromClient(int fd)
     }
     else if (result == PARSE_ERROR)
     {
+        std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
         errorPageGetter(_clients.at(fd));
         BuildHeaders(_clients.at(fd), _clients.at(fd).path);
         for (size_t i = 0; i < _pollfds.size(); ++i)
@@ -239,6 +243,15 @@ void Poller::checkCgiTimeouts()
     for (std::map<int, ClientContext>::iterator it = _clients.begin(); it != _clients.end(); ++it)
     {
         ClientContext &ctx = it->second;
+
+        if (now - ctx.last_activity >= 5)
+        {
+            close(it->first);
+            removePollFd(it->first);
+            _clients.erase(it->first);
+            return;
+        }
+
         if (ctx.isCgi() && ctx.cgi_start_time > 0 && (now - ctx.cgi_start_time) >= 5)
         {
             if (ctx.getCgiPid() > 0)

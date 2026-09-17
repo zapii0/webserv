@@ -15,11 +15,7 @@ Result RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_s
     {
         std::size_t line_end = _raw_request.find("\r\n", current_pos);
         if (line_end == std::string::npos)
-        {
-            _is_valid = false;
-            client.status_code = 400;
-            return PARSE_ERROR;
-        }
+            return PARSE_INCOMPLETE;
 
         std::string hex_size_str = _raw_request.substr(current_pos, line_end - current_pos);
         std::size_t chunk_size = 0;
@@ -64,11 +60,7 @@ Result RequestParser::parseBody(ClientContext &client)
 {
     std::size_t headers_end = _raw_request.find("\r\n\r\n");
     if (headers_end == std::string::npos)
-    {
-        _is_valid = false;
-        client.status_code = 400;
         return PARSE_INCOMPLETE;
-    }
 
     std::size_t body_start = headers_end + 4;
 
@@ -137,20 +129,14 @@ Result RequestParser::parseHeaders(ClientContext &client)
 {
     std::size_t headers_start = _raw_request.find("\r\n");
     if (headers_start == std::string::npos)
-    {
-        _is_valid = false;
-        client.status_code = 400;
         return PARSE_INCOMPLETE;
-    }
     headers_start += 2;
 
     std::size_t headers_end = _raw_request.find("\r\n\r\n", headers_start);
-    std::string headers_block;
     if (headers_end == std::string::npos)
-        headers_block = _raw_request.substr(headers_start);
-    else
-        headers_block = _raw_request.substr(headers_start, headers_end - headers_start);
+        return PARSE_INCOMPLETE;
 
+    std::string headers_block = _raw_request.substr(headers_start, headers_end - headers_start);
     std::vector<std::string> lines = splitLines(headers_block);
     for (std::size_t i = 0; i < lines.size(); ++i)
     {
@@ -172,7 +158,7 @@ Result RequestParser::parseHeaders(ClientContext &client)
 
         client.headers[key] = value;
     }
-    return PARSE_INCOMPLETE;
+    return PARSE_COMPLETE;
 }
 
 std::vector<std::string> RequestParser::splitBySpace(const std::string &line) const
@@ -198,11 +184,7 @@ Result RequestParser::parseFirstLine(ClientContext &client)
 {
     std::size_t end_of_first_line = _raw_request.find("\r\n");
     if (end_of_first_line == std::string::npos)
-    {
-        _is_valid = false;
-        client.status_code = 400;
         return PARSE_INCOMPLETE;
-    }
 
     std::string first_line = _raw_request.substr(0, end_of_first_line);
     std::vector<std::string> tokens = splitBySpace(first_line);
@@ -216,19 +198,17 @@ Result RequestParser::parseFirstLine(ClientContext &client)
 
     client.method = tokens[0];
     
-    // ======== TO JEST KLUCZOWY FRAGMENT ========
     std::size_t qpos = tokens[1].find('?');
     if (qpos != std::string::npos)
     {
-        client.path = tokens[1].substr(0, qpos); // ucina path na znaku '?'
-        client.query_string = tokens[1].substr(qpos + 1); // wrzuca reszte do query_string
+        client.path = tokens[1].substr(0, qpos);
+        client.query_string = tokens[1].substr(qpos + 1);
     }
     else
     {
         client.path = tokens[1];
         client.query_string = "";
     }
-    // ============================================
 
     std::string http_version = tokens[2];
 
@@ -246,23 +226,31 @@ Result RequestParser::parseFirstLine(ClientContext &client)
         return PARSE_ERROR;
     }
 
-    return PARSE_INCOMPLETE;
+    return PARSE_COMPLETE;
 }
 
 Result RequestParser::parseRequest(ClientContext &client)
 {
     Result result;
 
+    _is_valid = true;
+
     result = parseFirstLine(client);
-    if (!_is_valid)
+    if (result == PARSE_ERROR)
+        return result;
+    if (result == PARSE_INCOMPLETE)
         return result;
 
     result = parseHeaders(client);
-    if (!_is_valid)
+    if (result == PARSE_ERROR)
+        return result;
+    if (result == PARSE_INCOMPLETE)
         return result;
 
     result = parseBody(client);
-    if (!_is_valid)
+    if (result == PARSE_ERROR)
+        return result;
+    if (result == PARSE_INCOMPLETE)
         return result;
 
     return PARSE_COMPLETE;
