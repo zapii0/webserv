@@ -35,7 +35,7 @@ struct ServerConfig
 	std::map<int, std::string> error_pages;
 	std::vector<LocationConfig> locations;
 
-	ServerConfig() : port(80), client_max_body_size(1048576) {} // wartości domyślne w razie jakby w pliku konfiguracyjnym nie było informacji o tym
+	ServerConfig() : port(80), host("127.0.0.1"), client_max_body_size(1048576) {} // wartości domyślne w razie jakby w pliku konfiguracyjnym nie było informacji o tym
 };
 
 class Parser

@@ -222,7 +222,7 @@ Result RequestParser::parseFirstLine(ClientContext &client)
     if (http_version != "HTTP/1.1" && http_version != "HTTP/1.0")
     {
         _is_valid = false;
-        client.status_code = 505;
+        client.status_code = 405;
         return PARSE_ERROR;
     }
 

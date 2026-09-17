@@ -77,6 +77,9 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 		{
 			std::string new_str = line.substr(space + 1);
 			new_str = trim(new_str);
+			if (!new_str.empty() && new_str[new_str.size() - 1] == ';') //
+				new_str.resize(new_str.size() - 1); //
+			new_str = trim(new_str); //
 			if (new_str == "off")
 				continue;
 			else if (new_str == "on")
