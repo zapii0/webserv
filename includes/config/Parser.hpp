@@ -8,35 +8,36 @@
 #include <fstream>
 #include <cstdlib>
 
-// struktura do przechowywania pojedynczej ścieżki
+
 struct LocationConfig
 {
-	std::string path; // ścieżka do danego pliku
-	std::string default_file; // nazwa pliku
-	std::vector<std::string> allowed_methods; // metody
+	std::string path; 
+	std::string default_file; 
+	std::vector<std::string> allowed_methods; 
 	bool autoindex;
 	int return_code;
-	std::string return_url; // gdy ma przenieść do kompletnie innej strony
+	std::string return_url; 
 
 	std::string cgi_ext;
 	std::string cgi_path;
 	std::string root;
+	size_t client_max_body_size;
 
-	LocationConfig() : autoindex(false), return_code(0) {}// konstruktor domyślny
+	LocationConfig() : autoindex(false), return_code(0), client_max_body_size(0) {}
 };
 
-// struktura na przechowywanie pojedynczego servera
+
 struct ServerConfig
 {
 	std::string server_name;
-	int port; // listen
-	std::string host; // IP
+	int port; 
+	std::string host; 
 	size_t client_max_body_size;
 	std::string root;
 	std::map<int, std::string> error_pages;
 	std::vector<LocationConfig> locations;
 
-	ServerConfig() : port(80), host("127.0.0.1"), client_max_body_size(1048576) {} // wartości domyślne w razie jakby w pliku konfiguracyjnym nie było informacji o tym
+	ServerConfig() : port(80), host("127.0.0.1"), client_max_body_size(1048576) {} 
 };
 
 class Parser
@@ -48,11 +49,11 @@ class Parser
 		void parseLocationBlock(std::ifstream &file, LocationConfig &location);
 
 	public:
-		Parser(const std::string &filepath); // ścieżka do pliku conf
+		Parser(const std::string &filepath); 
 		~Parser();
 
 		std::string isConfigFile(std::string &path);
-		std::vector<ServerConfig> parse(); // zwraca listę serverów z pliku conf
+		std::vector<ServerConfig> parse(); 
 		void validateConf(const std::vector<ServerConfig> &servers);
 };
 

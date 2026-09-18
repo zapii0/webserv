@@ -1,20 +1,20 @@
 #include "../../includes/Methods.hpp"
 #include <string>
 
-// int main(void)
-// {
-//     ClientContext ctx(5);
-//     ctx.path = "index.html";
-//     ctx.Config.root = "public";
-//     ctx.response_body = "test";
-//     ctx.Config.error_pages[404] = "error_404.html";
-//     ctx.Config.error_pages[403] = "error_403.html";
-//     ctx.Config.error_pages[500] = "error_500.html";
+
+
+
+
+
+
+
+
+
     
-//     PostMethod(ctx);
-//     //debug
-//     return 0;
-// }
+
+
+
+
 
 void    PostMethod(ClientContext &ctx) {
     int file_index = ctx.path.find_last_of("/") + 1;
@@ -40,13 +40,13 @@ void    CreateAndWrite(std::string fullPath, ClientContext &ctx) {
     if (fd == -1)
     {
         if (errno == EEXIST)
-            ctx.status_code = 409; // File exist
+            ctx.status_code = 409; 
         else if (errno == EACCES)
-            ctx.status_code = 403; // No acces
+            ctx.status_code = 403; 
         else if (errno == ENOENT)
-            ctx.status_code = 404; // Not Found
+            ctx.status_code = 404; 
         else
-            ctx.status_code = 500; // Internal Server Error
+            ctx.status_code = 500; 
         return ;
     }
     ssize_t bytes_written = write(fd, ctx.request_body.c_str(), ctx.request_body.size());

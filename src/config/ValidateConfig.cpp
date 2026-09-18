@@ -1,7 +1,7 @@
 #include "../../includes/config/Parser.hpp"
 
 
-//function to validate info from config file
+
 void Parser::validateConf(const std::vector<ServerConfig> &servers)
 {
 	if (servers.empty())
@@ -30,7 +30,7 @@ void Parser::validateConf(const std::vector<ServerConfig> &servers)
 			const LocationConfig &one_loc = one_srv.locations[j];
 
 			if (one_loc.path.empty())
-				throw std::runtime_error("Location path cannot be empty."); // teoretycznie nie może być bo wparseServerBlock ustawiam że gdy kiedykolwiek path jset pusta to staje się /
+				throw std::runtime_error("Location path cannot be empty."); 
 
 			for (size_t t = 0; t < one_loc.allowed_methods.size(); t++)
 			{

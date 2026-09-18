@@ -22,9 +22,9 @@ Poller::Poller(std::vector<ServerConfig> servers)
 
 Poller::~Poller() {}
 
-// ******************************************************************************************* //
-// HELPERS  *
-// ******************************************************************************************* //
+
+
+
 
 bool Poller::isListeningSocket(int fd) const
 {
@@ -61,9 +61,9 @@ ServerConfig Poller::findServerConfig(int fd)
     throw std::runtime_error("Config not found");
 }
 
-// ******************************************************************************************* //
-// accept, receive, send  *
-// ******************************************************************************************* //
+
+
+
 
 void Poller::handleListeningSocket(int fd)
 {
@@ -136,7 +136,7 @@ void Poller::recvFromClient(int fd)
 
     RequestParser CheckRequest(_clients.at(fd).raw_buffer);
     Result result = CheckRequest.parseRequest(_clients.at(fd));
-    // std::cout << "Raw request: " << _clients.at(fd).raw_buffer << std::endl;
+    
     if (result == PARSE_COMPLETE)
     {
         std::cout << "\033[1;31m" << "request parsed successfully" << "\033[0m" << std::endl;
@@ -193,8 +193,12 @@ void Poller::handleCgiPipe(int pipe_fd)
     }
 
     ClientContext &ctx = _clients.at(client_fd);
+    ctx.last_activity = time(NULL);
     char buffer[4096];
     ssize_t bytes_read = read(pipe_fd, buffer, sizeof(buffer));
+
+    if (bytes_read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+        return;
 
     if (bytes_read > 0)
     {
@@ -244,7 +248,7 @@ void Poller::checkCgiTimeouts()
     {
         ClientContext &ctx = it->second;
 
-        if (now - ctx.last_activity >= 5)
+        if (!ctx.isCgi() && now - ctx.last_activity >= 5)
         {
             close(it->first);
             removePollFd(it->first);
@@ -252,7 +256,7 @@ void Poller::checkCgiTimeouts()
             return;
         }
 
-        if (ctx.isCgi() && ctx.cgi_start_time > 0 && (now - ctx.cgi_start_time) >= 5)
+        if (ctx.isCgi() && ctx.cgi_start_time > 0 && (now - ctx.last_activity) >= 300)
         {
             if (ctx.getCgiPid() > 0)
             {
@@ -289,12 +293,14 @@ void Poller::checkCgiTimeouts()
 void Poller::sendToClient(int fd)
 {
     std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
+    _clients.at(fd).last_activity = time(NULL);
 
-    std::string response = _clients.at(fd).response_headers + _clients.at(fd).response_body;
     size_t offset = _clients.at(fd).getBytesSent();
-    size_t remaining = response.size() - offset;
+    const std::string &headers = _clients.at(fd).response_headers;
+    const std::string &body = _clients.at(fd).response_body;
+    size_t total_size = headers.size() + body.size();
+    size_t remaining = total_size - offset;
 
-    std::cout << "Response:\n" << response << std::endl;
     if (remaining == 0)
     {
         if (_clients.at(fd).isCgi())
@@ -318,7 +324,19 @@ void Poller::sendToClient(int fd)
         return ;
     }
 
-    ssize_t sent = send(fd, response.c_str() + offset, remaining, 0);
+    const char *send_buffer;
+    size_t send_size;
+    if (offset < headers.size())
+    {
+        send_buffer = headers.c_str() + offset;
+        send_size = headers.size() - offset;
+    }
+    else
+    {
+        send_buffer = body.c_str() + (offset - headers.size());
+        send_size = remaining;
+    }
+    ssize_t sent = send(fd, send_buffer, send_size, 0);
     if (sent > 0)
         _clients.at(fd).addBytesSent(static_cast<size_t>(sent));
     else if (sent == -1 && (errno == EAGAIN || errno == EWOULDBLOCK))
@@ -347,7 +365,7 @@ void Poller::sendToClient(int fd)
         return ;
     }
 
-    if (response.size() == _clients.at(fd).getBytesSent())
+    if (total_size == _clients.at(fd).getBytesSent())
     {
         if (_clients.at(fd).isCgi())
         {
@@ -372,9 +390,9 @@ void Poller::sendToClient(int fd)
         std::cout << "\nstill sending...\n";
 }
 
-// ******************************************************************************************* //
-// MAIN LOOP  *
-// ******************************************************************************************* //
+
+
+
 
 void Poller::runPollLoop()
 {
@@ -395,6 +413,11 @@ void Poller::runPollLoop()
             if (_pollfds[i].revents == 0)
                 continue;
             int fd = _pollfds[i].fd;
+
+            if (!isListeningSocket(fd) &&
+                _pipe_to_client_fd.find(fd) == _pipe_to_client_fd.end() &&
+                _clients.find(fd) == _clients.end())
+                continue;
 
             if (_pipe_to_client_fd.find(fd) != _pipe_to_client_fd.end())
             {

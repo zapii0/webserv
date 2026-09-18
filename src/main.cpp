@@ -4,7 +4,7 @@
 #include "../includes/server/ServerSocket.hpp"
 #include "../includes/server/Poller.hpp"
 
-// (Twoje dotychczasowe #include)
+
 #include <string>
 
 int main(int argc, char **argv)
@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     }
     else if (argc == 3 && std::string(argv[1]) == "-c")
     {
-        config_file = argv[2]; // Obsługa flagi -c dla testera
+        config_file = argv[2]; 
     }
     else
     {
@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     catch(const std::exception& e)
     {
         std::cerr << e.what() << '\n';
-        return 1; // <--- DODAJ TO (informuje tester, że serwer się wywrócił)
+        return 1; 
     }
     
     return 0;

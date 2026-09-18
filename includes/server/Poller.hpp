@@ -1,10 +1,10 @@
 #ifndef POLLER_HPP
 # define POLLER_HPP
 
-# include <sys/socket.h> // socket() bind() listen() accept() recv() send()
+# include <sys/socket.h> 
 # include <cstring>
-# include <netinet/in.h> // sockaddr_in
-# include <arpa/inet.h> // inet_ntoa() inet_addr() htons() htonl() ntohs() ntohl()
+# include <netinet/in.h> 
+# include <arpa/inet.h> 
 # include <poll.h>
 # include <sys/wait.h>
 # include <signal.h>

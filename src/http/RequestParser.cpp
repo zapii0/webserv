@@ -1,4 +1,47 @@
 #include "../../includes/http/RequestParser.hpp"
+#include <limits>
+
+static void normalizePath(std::string &path)
+{
+    std::string normalized;
+    for (std::size_t i = 0; i < path.length(); ++i)
+    {
+        if (path[i] == '/' && !normalized.empty() &&
+            normalized[normalized.length() - 1] == '/')
+            continue;
+        normalized += path[i];
+    }
+    path = normalized;
+}
+
+static size_t requestBodyLimit(const ClientContext &client)
+{
+    size_t limit = client.Config.client_max_body_size;
+    size_t longest_match = 0;
+
+    for (size_t i = 0; i < client.Config.locations.size(); ++i)
+    {
+        const std::string &extension = client.Config.locations[i].cgi_ext;
+        if (!extension.empty() && client.path.length() >= extension.length() &&
+            client.path.substr(client.path.length() - extension.length()) == extension)
+            return 0;
+
+        const std::string &location = client.Config.locations[i].path;
+        bool matches = client.path.find(location) == 0;
+        if (matches && location != "/" &&
+            location[location.length() - 1] != '/' &&
+            client.path.length() > location.length() &&
+            client.path[location.length()] != '/')
+            matches = false;
+        if (matches && location.length() > longest_match)
+        {
+            longest_match = location.length();
+            if (client.Config.locations[i].client_max_body_size > 0)
+                limit = client.Config.locations[i].client_max_body_size;
+        }
+    }
+    return limit;
+}
 
 RequestParser::RequestParser(const std::string &request) : _raw_request(request), _is_valid(true)
 {
@@ -8,52 +51,75 @@ RequestParser::~RequestParser() {}
 
 Result RequestParser::parseChunkedBody(ClientContext &client, std::size_t body_start)
 {
-    std::string assembled_body = "";
-    std::size_t current_pos = body_start;
-
-    while (current_pos < _raw_request.length())
+    if (!client.chunked_body_initialized)
     {
-        std::size_t line_end = _raw_request.find("\r\n", current_pos);
+        client.chunk_parse_position = body_start;
+        client.pending_chunk_size = 0;
+        client.chunk_data_pending = false;
+        client.chunked_body_initialized = true;
+        client.request_body.clear();
+    }
+
+    size_t body_limit = requestBodyLimit(client);
+
+    while (true)
+    {
+        if (client.chunk_data_pending)
+        {
+            if (client.chunk_parse_position + client.pending_chunk_size + 2 >
+                _raw_request.length())
+                return PARSE_INCOMPLETE;
+
+            std::size_t data_end = client.chunk_parse_position + client.pending_chunk_size;
+            if (_raw_request[data_end] != '\r' || _raw_request[data_end + 1] != '\n')
+            {
+                _is_valid = false;
+                client.status_code = 400;
+                return PARSE_ERROR;
+            }
+            client.request_body.append(_raw_request.substr(
+                client.chunk_parse_position, client.pending_chunk_size));
+            client.chunk_parse_position = data_end + 2;
+            client.pending_chunk_size = 0;
+            client.chunk_data_pending = false;
+            continue;
+        }
+
+        std::size_t line_end = _raw_request.find("\r\n", client.chunk_parse_position);
         if (line_end == std::string::npos)
             return PARSE_INCOMPLETE;
 
-        std::string hex_size_str = _raw_request.substr(current_pos, line_end - current_pos);
-        std::size_t chunk_size = 0;
-        std::stringstream ss;
-        ss << std::hex << hex_size_str;
-        ss >> chunk_size;
-
-        if (ss.fail())
+        std::string hex_size_str = _raw_request.substr(
+            client.chunk_parse_position, line_end - client.chunk_parse_position);
+        size_t extension_pos = hex_size_str.find(';');
+        if (extension_pos != std::string::npos)
+            hex_size_str.resize(extension_pos);
+        char *end_ptr = NULL;
+        unsigned long parsed_size = std::strtoul(hex_size_str.c_str(), &end_ptr, 16);
+        while (end_ptr != NULL && *end_ptr == ' ')
+            ++end_ptr;
+        if (end_ptr == hex_size_str.c_str() || (end_ptr != NULL && *end_ptr != '\0') ||
+            parsed_size > static_cast<unsigned long>(std::numeric_limits<std::size_t>::max()))
         {
             _is_valid = false;
             client.status_code = 400;
             return PARSE_ERROR;
         }
+        std::size_t chunk_size = static_cast<std::size_t>(parsed_size);
 
-        current_pos = line_end + 2;
+        client.chunk_parse_position = line_end + 2;
 
         if (chunk_size == 0)
-            break;
-        if (client.Config.client_max_body_size > 0 && assembled_body.length() + chunk_size > client.Config.client_max_body_size)
+            return PARSE_COMPLETE;
+        if (body_limit > 0 && client.request_body.length() + chunk_size > body_limit)
         {
             _is_valid = false;
             client.status_code = 413;
             return PARSE_ERROR;
         }
-
-        if (current_pos + chunk_size + 2 > _raw_request.length())
-        {
-            _is_valid = false;
-            client.status_code = 400;
-            return PARSE_INCOMPLETE;
-        }
-
-        assembled_body.append(_raw_request.substr(current_pos, chunk_size));
-        current_pos += chunk_size + 2;
+        client.pending_chunk_size = chunk_size;
+        client.chunk_data_pending = true;
     }
-
-    client.request_body = assembled_body;
-    return PARSE_COMPLETE;
 }
 
 Result RequestParser::parseBody(ClientContext &client)
@@ -63,6 +129,7 @@ Result RequestParser::parseBody(ClientContext &client)
         return PARSE_INCOMPLETE;
 
     std::size_t body_start = headers_end + 4;
+    size_t body_limit = requestBodyLimit(client);
 
     if (client.headers.find("Transfer-Encoding") != client.headers.end() &&
         client.headers["Transfer-Encoding"] == "chunked")
@@ -82,8 +149,6 @@ Result RequestParser::parseBody(ClientContext &client)
 
         if (_raw_request.length() - body_start < (std::size_t)content_length)
         {
-            _is_valid = false;
-            client.status_code = 400;
             return PARSE_INCOMPLETE;
         }
         else if (_raw_request.length() - body_start > (std::size_t)content_length)
@@ -92,7 +157,7 @@ Result RequestParser::parseBody(ClientContext &client)
             client.status_code = 400;
             return PARSE_ERROR;
         }
-        if (client.Config.client_max_body_size > 0 && (std::size_t)content_length > client.Config.client_max_body_size)
+        if (body_limit > 0 && (std::size_t)content_length > body_limit)
         {
             _is_valid = false;
             client.status_code = 413;
@@ -209,13 +274,14 @@ Result RequestParser::parseFirstLine(ClientContext &client)
         client.path = tokens[1];
         client.query_string = "";
     }
+    normalizePath(client.path);
 
     std::string http_version = tokens[2];
 
     if (client.method != "GET" && client.method != "POST" && client.method != "DELETE")
     {
         _is_valid = false;
-        client.status_code = 405; //or 501 Not Implemented
+        client.status_code = 405; 
         return PARSE_ERROR;
     }
 

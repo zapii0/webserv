@@ -4,7 +4,7 @@ Parser::Parser(const std::string &filepath) : _filepath(filepath) {}
 
 Parser::~Parser() {}
 
-// funkcja sprawdzająca czy plik config na pewno ma rozszerzenie .conf
+
 std::string Parser::isConfigFile(std::string &path)
 {
 	const std::string ext = ".conf";
@@ -15,7 +15,7 @@ std::string Parser::isConfigFile(std::string &path)
 	throw std::runtime_error("file '" + path + "' is not a config file.");
 }
 
-// funkcja usuwająca białe znaki na początku i na końcu stringa
+
 std::string Parser::trim(const std::string &str)
 {
 	size_t first_index = str.find_first_not_of(" \t\r\n");
@@ -25,7 +25,7 @@ std::string Parser::trim(const std::string &str)
 
 	return str.substr(first_index, (last_index - first_index + 1));
 }
-// funkcja parsująca jeden blok server z pliku konfiguracyjnego
+
 void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 {
 	std::string line;
@@ -35,7 +35,7 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 		if (line.empty())
 			continue;
 
-		if (line == "}") // jak dojdzie do końca server{}
+		if (line == "}") 
 			break;
 
 		std::string word;
@@ -72,7 +72,7 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 					new_str = new_str.substr(space + 1);
 					new_str = trim(new_str);
 				}
-				else // ostatnia metoda
+				else 
 				{
 					one_method = new_str;
 					new_str.clear();
@@ -85,9 +85,9 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 		{
 			std::string new_str = line.substr(space + 1);
 			new_str = trim(new_str);
-			if (!new_str.empty() && new_str[new_str.size() - 1] == ';') //
-				new_str.resize(new_str.size() - 1); //
-			new_str = trim(new_str); //
+			if (!new_str.empty() && new_str[new_str.size() - 1] == ';') 
+				new_str.resize(new_str.size() - 1); 
+			new_str = trim(new_str); 
 			if (new_str == "off")
 				continue;
 			else if (new_str == "on")
@@ -126,10 +126,17 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 				location.cgi_path = trim(new_str.substr(sep + 1));
 			}
 		}
+		else if (word == "client_max_body_size")
+		{
+			std::string size_str = trim(line.substr(space + 1));
+			if (!size_str.empty() && size_str[size_str.size() - 1] == ';')
+				size_str.resize(size_str.size() - 1);
+			location.client_max_body_size = static_cast<size_t>(atoi(trim(size_str).c_str()));
+		}
 	}
 }
 
-// funkcja parsująca jeden blok location z bloku server z pliku konfiguracyjnego
+
 void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 {
 	std::string line;
@@ -140,7 +147,7 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 		if (line.empty())
 			continue;
 
-		if (line == "}") // jak dojdzie do końca server{}
+		if (line == "}") 
 			break;
 
 		std::string word;
@@ -203,7 +210,7 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				std::string file_path = new_word.substr(next_space + 1);
 				std::string trimmed_path = trim(file_path);
 				if (!trimmed_path.empty() && trimmed_path[trimmed_path.size() - 1] == ';')
-					trimmed_path.erase(trimmed_path.size() - 1); // usunięcie średnika
+					trimmed_path.erase(trimmed_path.size() - 1); 
 
 				server.error_pages[code] = trimmed_path;
 			}

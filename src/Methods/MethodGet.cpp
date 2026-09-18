@@ -2,8 +2,9 @@
 #include "../../includes/Methods.hpp"
 #include <sstream>
 
-void    GetMethod(ClientContext& ctx) {
-    std::string full_path = RootPathJoin(ctx.path, ctx.Config.root);
+void GetMethod(ClientContext& ctx) {
+    std::string full_path = ctx.resolved_path.empty() ? ctx.path : ctx.resolved_path;
+
     if (isPathSafe(full_path))
         FileCheck(full_path, ctx);
     else
@@ -19,7 +20,7 @@ void    GetMethod(ClientContext& ctx) {
     std::cout << "Full Path: " << full_path << std::endl;
 }
 
-// Building headers and error headers
+
 void    BuildHeaders(ClientContext& ctx, std::string full_path) {
     std::stringstream len_ss;
     std::stringstream status_ss;
@@ -69,18 +70,20 @@ void    BuildHeaders(ClientContext& ctx, std::string full_path) {
     ctx.response_headers += "Content-Type: " + mimeType + "\r\n";
     ctx.response_headers += "Content-Length: " + len_ss.str() + "\r\n";
     ctx.response_headers += "Connection: close\r\n";
+    if (!ctx.redirect_location.empty())
+        ctx.response_headers += "Location: " + ctx.redirect_location + "\r\n";
     ctx.response_headers += "\r\n";
 }
 
-//Function that takes type of file eg:(.html) and convert it to the output given for browser to identify send code
+
 std::string MimeTypeSetter(std::string &full_path) {
     size_t dotIndex = full_path.find_last_of(".");
     if (dotIndex == std::string::npos)
-        return ("text/plain"); //default
+        return ("text/plain"); 
     std::string type = full_path.substr(dotIndex);
 
     static std::map<std::string, std::string> mime_map;
-    if (mime_map.empty())// map of types
+    if (mime_map.empty())
     {
         mime_map[".html"] = "text/html";
         mime_map[".htm"] = "text/html";
@@ -101,7 +104,7 @@ std::string MimeTypeSetter(std::string &full_path) {
     return ("text/plain");
 }
 
-//Root + Path = full path eg: (/public + /index.html = /public/index.html)
+
 std::string RootPathJoin(std::string path, std::string root) {
     std::string joinedString;
     if (path == "/" || path == "")
@@ -116,34 +119,34 @@ std::string RootPathJoin(std::string path, std::string root) {
     return (joinedString);
 }
 
-//Checker for errors while opening file
+
 void    FileCheck(const std::string fullPath, ClientContext& ctx) {
     struct stat file_info;
     if (stat(fullPath.c_str(), &file_info) == -1)
     {
         int error_code = errno;
         if (error_code == ENOENT)
-            ctx.status_code = 404; //No such file or directory
+            ctx.status_code = 404; 
         else if (error_code == EACCES)
-            ctx.status_code = 403; //Permission denied
+            ctx.status_code = 403; 
         else
-            ctx.status_code = 500; //Sys error
+            ctx.status_code = 500; 
         return ;
     }
     if (!S_ISREG(file_info.st_mode))
     {
-        ctx.status_code = 403; //Directory
+        ctx.status_code = 403; 
         return ;
     }
-    ctx.status_code = 200; //Correct
+    ctx.status_code = 200; 
 }
 
-//Opening and reading file and copying text to response
+
 void    OpenAndReadFile(std::string full_path, ClientContext &ctx) {
     int fd = open(full_path.c_str(), O_RDONLY);
     if (fd == -1)
     {
-        ctx.status_code = 500; //Sys error
+        ctx.status_code = 500; 
         return ;
     }
 
@@ -167,7 +170,7 @@ void    OpenAndReadFile(std::string full_path, ClientContext &ctx) {
     ctx.status_code = 200;
 }
 
-// Loading error pages to ClientContext or default if config doesn't contain specified any
+
 void    errorPageGetter(ClientContext &ctx) {
     std::string full_path;
     int original_status = ctx.status_code;
@@ -188,10 +191,11 @@ void    errorPageGetter(ClientContext &ctx) {
     }
 }
 
-// Checker is path safe
+
 bool    isPathSafe(std::string full_path) {
-    if (full_path.find("../") != std::string::npos || full_path.find("//") != std::string::npos)
+    if (full_path.find("../") != std::string::npos ||
+        (full_path.length() >= 2 &&
+         full_path.compare(full_path.length() - 2, 2, "..") == 0))
         return (false);
-    else
-        return (true);
+    return (true);
 }

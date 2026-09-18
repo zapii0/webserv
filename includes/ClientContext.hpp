@@ -43,9 +43,15 @@ class ClientContext {
         std::string raw_buffer;
         std::string method;
         std::string path;
+        std::string resolved_path;
+        std::string redirect_location;
         std::string query_string;
         std::map<std::string, std::string> headers;
         std::string request_body;
+        std::size_t chunk_parse_position;
+        std::size_t pending_chunk_size;
+        bool chunk_data_pending;
+        bool chunked_body_initialized;
         time_t last_activity;
 
         int status_code;
@@ -53,7 +59,7 @@ class ClientContext {
         std::string response_body;
         std::string response_left;
 
-        // Używamy tylko potoku do odczytu danych z CGI
+        
         int cgi_pipe_out[2];
         std::string cgi_raw_output;
         time_t cgi_start_time;
@@ -65,6 +71,10 @@ class ClientContext {
               _cgi_pid(-1), 
               _is_cgi(false),
               Config(),
+              chunk_parse_position(0),
+              pending_chunk_size(0),
+              chunk_data_pending(false),
+              chunked_body_initialized(false),
               last_activity(time(NULL)),
               status_code(200),
               cgi_raw_output(""),
@@ -75,11 +85,11 @@ class ClientContext {
         }
 
         ~ClientContext() {
-            // Zamknięcie potoków wyjściowych
+            
             if (cgi_pipe_out[0] != -1) close(cgi_pipe_out[0]);
             if (cgi_pipe_out[1] != -1) close(cgi_pipe_out[1]);
 
-            // Automatyczne usunięcie pliku tymczasowego po zakończeniu żądania
+            
             std::stringstream ss;
             ss << "/tmp/webserv_cgi_in_" << _client_fd;
             std::remove(ss.str().c_str());

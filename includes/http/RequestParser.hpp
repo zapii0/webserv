@@ -20,14 +20,14 @@ enum Result
 class RequestParser
 {
 	private:
-		std::string _raw_request;
+		const std::string &_raw_request;
 		bool _is_valid;
 
 	public:
-		RequestParser(const std::string &request); //clientContext.raw_buffer ClientContext
+		RequestParser(const std::string &request); 
 		~RequestParser();
 
-		//getter is valid
+		
 
 		Result parseRequest(ClientContext &client);
 

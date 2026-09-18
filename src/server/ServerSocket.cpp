@@ -2,7 +2,7 @@
 
 ServerSocket::ServerSocket(int port) : _port(port)
 {
-	_fd = socket(AF_INET, SOCK_STREAM, 0); // AF_INET - IPv4 Internet protocols, SOCK_STREAM - TCP, 0 - default protocol (TCP for SOCK_STREAM)
+	_fd = socket(AF_INET, SOCK_STREAM, 0); 
 
 	if (_fd < 0)
 	{
@@ -10,9 +10,9 @@ ServerSocket::ServerSocket(int port) : _port(port)
 		return;
 	}
 
-	_address.sin_family = AF_INET; // AF_INET - IPv4 Internet protocols
-	_address.sin_addr.s_addr = INADDR_ANY; // The INADDR_ANY constant allows the server to accept connections on any of the host's IP addresses.
-	_address.sin_port = htons(port); // The htons() function converts the unsigned short integer hostshort from host byte order to network byte order.
+	_address.sin_family = AF_INET; 
+	_address.sin_addr.s_addr = INADDR_ANY; 
+	_address.sin_port = htons(port); 
 
 	setNonBlocking(_fd);
 }
@@ -23,7 +23,7 @@ void	ServerSocket::bind_n_listenSocket()
 {
 	int opt = 1;
 
-	if (setsockopt(_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) // for recompilation
+	if (setsockopt(_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) 
 	{
 		close(_fd);
 		throw std::runtime_error("setsockopt failed");
@@ -36,7 +36,7 @@ void	ServerSocket::bind_n_listenSocket()
 		throw std::runtime_error("Failed to bind socket.");
 	}
 	
-	if (listen(_fd, SOMAXCONN) < 0) // marks the socket as a passive socket, that is, as a socket that will be used to accept incoming connection requests using accept(). SOMAXCONN is a constant that defines the maximum length for the queue of pending connections it's set to the maximum value allowed by the system (you can check in /proc/sys/net/core/somaxconn)
+	if (listen(_fd, SOMAXCONN) < 0) 
 	{
 		close(_fd);
 		throw std::runtime_error("Failed to listen on socket.");
