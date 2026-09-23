@@ -60,7 +60,7 @@ bool isCgiRequest(ClientContext &ctx, std::string &script_path, std::string &int
 
     if (matched_loc != NULL && !matched_loc->cgi_path.empty() &&
         access(matched_loc->cgi_path.c_str(), X_OK) == 0) {
-        interpreter = matched_loc->cgi_path;
+        interpreter = absolutePath(matched_loc->cgi_path);
     } else if (access("./cgi_test", X_OK) == 0) {
         interpreter = absolutePath("./cgi_test");
     } else if (access("./cgi_tester", X_OK) == 0) {

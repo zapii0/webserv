@@ -1,19 +1,6 @@
 #include "../../includes/http/RequestParser.hpp"
 #include <limits>
 
-static void normalizePath(std::string &path)
-{
-    std::string normalized;
-    for (std::size_t i = 0; i < path.length(); ++i)
-    {
-        if (path[i] == '/' && !normalized.empty() &&
-            normalized[normalized.length() - 1] == '/')
-            continue;
-        normalized += path[i];
-    }
-    path = normalized;
-}
-
 static size_t requestBodyLimit(const ClientContext &client)
 {
     size_t limit = client.Config.client_max_body_size;
@@ -21,6 +8,11 @@ static size_t requestBodyLimit(const ClientContext &client)
 
     for (size_t i = 0; i < client.Config.locations.size(); ++i)
     {
+        const std::string &extension = client.Config.locations[i].cgi_ext;
+        if (!extension.empty() && client.path.length() >= extension.length() &&
+            client.path.substr(client.path.length() - extension.length()) == extension)
+            return 0;
+
         const std::string &location = client.Config.locations[i].path;
         bool matches = client.path.find(location) == 0;
         if (matches && location != "/" &&
@@ -276,7 +268,7 @@ Result RequestParser::parseFirstLine(ClientContext &client)
     if (client.method != "GET" && client.method != "POST" && client.method != "DELETE")
     {
         _is_valid = false;
-        client.status_code = 405; 
+        client.status_code = client.method == "HEAD" ? 405 : 501;
         return PARSE_ERROR;
     }
 

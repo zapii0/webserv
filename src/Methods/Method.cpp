@@ -5,7 +5,7 @@ void DebugClientContext(const ClientContext *ctx);
 
 void ExecMethods(ClientContext &ctx) {
     ClientContextRoute(&ctx);
-    DebugClientContext(&ctx); 
+    DebugClientContext(&ctx); // Wywołanie funkcji debugującej
     if (ctx.status_code == 301) {
         BuildHeaders(ctx, ctx.path);
         return;
@@ -18,7 +18,11 @@ void ExecMethods(ClientContext &ctx) {
     if (ctx.method == "POST") {
         std::string script_path;
         std::string interpreter;
-        if (isCgiRequest(ctx, script_path, interpreter)) {
+        if (!ctx.isCgi() && isCgiRequest(ctx, script_path, interpreter))
+            ctx.setIsCgi(true);
+        if (ctx.isCgi()) {
+            if (script_path.empty())
+                isCgiRequest(ctx, script_path, interpreter);
             ExecCgi(ctx, script_path, interpreter);
             return;
         }
@@ -43,7 +47,7 @@ void ClientContextRoute(ClientContext *ctx) {
     size_t longest_match = 0;
     int matched_index = -1;
 
-    
+    // 1. Szukanie najdłuższego dopasowania location
     for (size_t i = 0; i < ctx->Config.locations.size(); ++i) {
         const std::string &location_path = ctx->Config.locations[i].path;
         bool matches = ctx->path.find(location_path) == 0;
@@ -69,7 +73,7 @@ void ClientContextRoute(ClientContext *ctx) {
     std::string default_file = "";
     std::vector<std::string> allowed_methods;
 
-    
+    // 2. Jeśli znaleziono location, nadpisujemy domyślne zmienne
     if (matched_index != -1) {
         const std::string &location_path = ctx->Config.locations[matched_index].path;
         if (location_path.length() > 1 &&
@@ -91,7 +95,7 @@ void ClientContextRoute(ClientContext *ctx) {
     if (ctx->path == "/" && default_file.empty())
         default_file = "index.html";
 
-    
+    // CGI extension rules are independent of the matched location's methods.
     bool cgi_request = false;
     for (size_t i = 0; i < ctx->Config.locations.size(); ++i) {
         const std::string &extension = ctx->Config.locations[i].cgi_ext;
@@ -102,18 +106,18 @@ void ClientContextRoute(ClientContext *ctx) {
         }
     }
 
-    
+    // 3. Weryfikacja metody natychmiast po znalezieniu ruleset'u
     if (!cgi_request && !allowed_methods.empty()) {
         if (std::find(allowed_methods.begin(), allowed_methods.end(), ctx->method) == allowed_methods.end()) {
-            ctx->status_code = 405; 
-            return; 
+            ctx->status_code = 405; // Method Not Allowed
+            return; // Przerywamy dalsze procesowanie
         }
     }
 
-    
+    // 4. Transformacja ścieżki (cięcie aliasu i klejenie roota)
     std::string uri_remainder = "";
     if (longest_match > 0 && matched_index != -1) {
-        
+        // Usuwamy z zapytania część pasującą do location (np. usuwamy "/directory/")
         uri_remainder = ctx->path.substr(longest_match);
     } else {
         uri_remainder = ctx->path;
@@ -122,7 +126,7 @@ void ClientContextRoute(ClientContext *ctx) {
     if (uri_remainder.empty())
         uri_remainder = "/";
 
-    
+    // Korekta slashy, żeby nie skleić np. "YoupiBanane" i "nop/file" bez slasha
     if (!active_root.empty() && active_root[active_root.length() - 1] == '/') {
         active_root.erase(active_root.length() - 1);
     }
@@ -142,27 +146,27 @@ void ClientContextRoute(ClientContext *ctx) {
         return;
     }
 
-    
-    
+    // 5. Obsługa plików domyślnych dla katalogów
+    // (Możesz tu użyć stat(), by sprawdzić czy physical_path to folder)
     if (!physical_path.empty() && physical_path[physical_path.length() - 1] == '/') {
         if (!default_file.empty()) {
             physical_path += default_file;
         } else {
-            
+            // Logika autoindex lub błąd 403 Forbidden
         }
     }
 
-    
-    if (matched_index != -1 && !ctx->Config.locations[matched_index].cgi_ext.empty()) {
+    // 6. Wykrywanie CGI (.bla)
+    if (ctx->method == "POST" && matched_index != -1 &&
+        !ctx->Config.locations[matched_index].cgi_ext.empty()) {
         size_t ext_pos = physical_path.find(ctx->Config.locations[matched_index].cgi_ext);
         if (ext_pos != std::string::npos) {
-            
-            
+            ctx->setIsCgi(true);
         }
     }
 
-    
-    
+    // Keep the URI in ctx->path for CGI environment variables and retain
+    // the resolved filesystem path separately for regular file handling.
     ctx->resolved_path = physical_path;
 }
 #include <iostream>

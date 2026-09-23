@@ -8,7 +8,6 @@ class ClientContext;
 void    ExecMethods(ClientContext &ctx);
 void ClientContextRoute(ClientContext *ctx);
 
-
 void    BuildHeaders(ClientContext& ctx, std::string full_path);
 bool    isPathSafe(std::string full_path);
 void    errorPageGetter(ClientContext &ctx);
@@ -20,7 +19,7 @@ void    GetMethod(ClientContext& ctx);
 
 
 void    PostMethod(ClientContext &ctx);
-void    CreateAndWrite(std::string fullPath, ClientContext &ctx);
+void    CreateAndWrite(std::string &fullPath, ClientContext &ctx);
 
 
 void    DeleteMethod(ClientContext &ctx);

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>webserv HTTP tester</title>
+  <style>
+    body { font: 15px/1.4 sans-serif; max-width: 900px; margin: 2rem auto; background: #111827; color: #e5e7eb; }
+    button { padding: .6rem 1rem; margin: .3rem; cursor: pointer; }
+    li { margin: .35rem 0; }
+    .pass { color: #34d399; } .fail { color: #f87171; } .manual { color: #fbbf24; }
+    #drop-zone { border: 2px dashed #60a5fa; padding: 2rem; margin: 1rem 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>webserv HTTP tester</h1>
+  <p>Base URL: <code id="base"></code></p>
+  <button id="run">Run HTTP tests</button>
+  <ul id="results"></ul>
+  <h2>Upload</h2>
+  <div id="drop-zone">Drop a file here to POST it to /upload/&lt;filename&gt;</div>
+  <div id="upload-result">Waiting for a file...</div>
+  <script>
+    'use strict';
+    const base = window.location.origin;
+    document.getElementById('base').textContent = base;
+    const tests = [
+      ['GET root', 'GET', '/', 200],
+      ['GET missing file', 'GET', '/does-not-exist.html', 404],
+      ['HEAD is rejected', 'HEAD', '/', 405],
+      ['POST root is rejected', 'POST', '/', 405, 'test'],
+      ['POST CGI', 'POST', '/directory/youpi.bla', 200, 'cgi test'],
+      ['GET CGI fixture', 'GET', '/directory/youpi.bla', 200],
+      ['POST oversized body', 'POST', '/post_body', 413, 'x'.repeat(150)],
+      ['DELETE directory is rejected', 'DELETE', '/directory/', 405],
+      ['Path traversal is rejected', 'GET', '/../../../../etc/passwd', 404],
+      ['OPTIONS is unsupported', 'OPTIONS', '/', 501]
+    ];
+    const results = document.getElementById('results');
+    function addResult(name, ok, detail) {
+      const item = document.createElement('li');
+      item.className = ok ? 'pass' : 'fail';
+      item.textContent = (ok ? 'PASS ' : 'FAIL ') + name + ' - ' + detail;
+      results.appendChild(item);
+    }
+    async function runTest(test) {
+      const response = await fetch(base + test[2], {
+        method: test[1],
+        body: test[1] === 'POST' ? test[4] : undefined,
+        headers: test[1] === 'POST' ? { 'Content-Type': 'text/plain' } : undefined,
+        redirect: 'manual'
+      });
+      addResult(test[0], response.status === test[3], response.status + ' (expected ' + test[3] + ')');
+    }
+    document.getElementById('run').addEventListener('click', async function () {
+      results.textContent = '';
+      for (const test of tests) {
+        try { await runTest(test); }
+        catch (error) { addResult(test[0], false, error.message); }
+      }
+    });
+    const dropZone = document.getElementById('drop-zone');
+    const uploadResult = document.getElementById('upload-result');
+    dropZone.addEventListener('dragover', function (event) { event.preventDefault(); });
+    dropZone.addEventListener('drop', async function (event) {
+      event.preventDefault();
+      const file = event.dataTransfer.files[0];
+      if (!file) return;
+      try {
+        const response = await fetch(base + '/upload/' + encodeURIComponent(file.name), {
+          method: 'POST', body: file,
+          headers: { 'Content-Type': file.type || 'application/octet-stream' }
+        });
+        uploadResult.textContent = 'Upload status: ' + response.status;
+      } catch (error) {
+        uploadResult.textContent = 'Upload failed: ' + error.message;
+      }
+    });
+  </script>
+</body>
+</html>

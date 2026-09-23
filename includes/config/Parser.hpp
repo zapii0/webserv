@@ -23,7 +23,7 @@ struct LocationConfig
 	std::string root;
 	size_t client_max_body_size;
 
-	LocationConfig() : autoindex(false), return_code(0), client_max_body_size(0) {}
+	LocationConfig() : autoindex(false), return_code(0), client_max_body_size(0) {}// konstruktor domyślny
 };
 
 
