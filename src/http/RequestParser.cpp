@@ -21,11 +21,6 @@ static size_t requestBodyLimit(const ClientContext &client)
 
     for (size_t i = 0; i < client.Config.locations.size(); ++i)
     {
-        const std::string &extension = client.Config.locations[i].cgi_ext;
-        if (!extension.empty() && client.path.length() >= extension.length() &&
-            client.path.substr(client.path.length() - extension.length()) == extension)
-            return 0;
-
         const std::string &location = client.Config.locations[i].path;
         bool matches = client.path.find(location) == 0;
         if (matches && location != "/" &&
