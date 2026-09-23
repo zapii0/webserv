@@ -43,9 +43,15 @@ class ClientContext {
         std::string raw_buffer;
         std::string method;
         std::string path;
+        std::string resolved_path;
+        std::string redirect_location;
         std::string query_string;
         std::map<std::string, std::string> headers;
         std::string request_body;
+        std::size_t chunk_parse_position;
+        std::size_t pending_chunk_size;
+        bool chunk_data_pending;
+        bool chunked_body_initialized;
         time_t last_activity;
 
         int status_code;
@@ -65,6 +71,10 @@ class ClientContext {
               _cgi_pid(-1), 
               _is_cgi(false),
               Config(),
+              chunk_parse_position(0),
+              pending_chunk_size(0),
+              chunk_data_pending(false),
+              chunked_body_initialized(false),
               last_activity(time(NULL)),
               status_code(200),
               cgi_raw_output(""),

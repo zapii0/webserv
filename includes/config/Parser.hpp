@@ -21,8 +21,9 @@ struct LocationConfig
 	std::string cgi_ext;
 	std::string cgi_path;
 	std::string root;
+	size_t client_max_body_size;
 
-	LocationConfig() : autoindex(false), return_code(0) {}// konstruktor domyślny
+	LocationConfig() : autoindex(false), return_code(0), client_max_body_size(0) {}// konstruktor domyślny
 };
 
 // struktura na przechowywanie pojedynczego servera

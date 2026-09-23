@@ -1,1 +1,256 @@
-asdasdsadasdasdasd
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>webserv HTTP test console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111827;
+      --panel: #1f2937;
+      --line: #374151;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --ok: #34d399;
+      --bad: #f87171;
+      --pending: #fbbf24;
+      --accent: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.45 system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1180px; margin: auto; }
+    h1 { margin: 0 0 6px; }
+    h2 { margin-top: 28px; font-size: 18px; }
+    p { color: var(--muted); }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
+    button {
+      border: 1px solid #2563eb;
+      border-radius: 6px;
+      padding: 9px 14px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+      font: inherit;
+    }
+    button.secondary { background: transparent; border-color: var(--line); }
+    button:disabled { opacity: .55; cursor: wait; }
+    .grid { display: grid; gap: 12px; }
+    .case {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(90px, 130px) 2fr;
+      gap: 12px;
+      align-items: start;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+    .case small { display: block; color: var(--muted); margin-top: 3px; }
+    .status { font-weight: 700; color: var(--pending); }
+    .status.pass { color: var(--ok); }
+    .status.fail { color: var(--bad); }
+    pre {
+      max-height: 180px;
+      overflow: auto;
+      margin: 0;
+      padding: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #111827;
+      color: #d1d5db;
+    }
+    code { color: #bfdbfe; }
+    @media (max-width: 760px) {
+      .case { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>webserv HTTP test console</h1>
+  <p>
+    Tests run from the browser against <code id="base"></code>.
+    A test is marked green only when the received status equals the expected status.
+    The response body and headers are displayed for debugging.
+  </p>
+
+  <div class="toolbar">
+    <button id="run-all">Run all tests</button>
+    <button id="clear" class="secondary">Clear results</button>
+  </div>
+
+  <h2>Basic methods, files and redirects</h2>
+  <section id="basic" class="grid"></section>
+
+  <h2>POST, DELETE and CGI</h2>
+  <section id="write" class="grid"></section>
+
+  <h2>Error responses</h2>
+  <p>
+    500, 502 and 504 normally require a deliberately broken server/CGI process and
+    are therefore listed as manual checks rather than generated destructively here.
+  </p>
+  <section id="errors" class="grid"></section>
+</main>
+
+<script>
+  'use strict';
+
+  const base = window.location.origin;
+  document.getElementById('base').textContent = base;
+  const sections = {
+    basic: document.getElementById('basic'),
+    write: document.getElementById('write'),
+    errors: document.getElementById('errors')
+  };
+
+  const tests = [
+    { section: 'basic', name: 'GET document root', method: 'GET', path: '/', expected: 200 },
+    { section: 'basic', name: 'GET test page', method: 'GET', path: '/test.html', expected: 200 },
+    {
+      section: 'basic',
+      name: 'GET directory without slash',
+      method: 'GET',
+      path: '/directory',
+      expected: 200,
+      expectRedirect: true,
+      note: 'The browser follows the server redirect and must reach /directory/.'
+    },
+    { section: 'basic', name: 'GET directory index', method: 'GET', path: '/directory/', expected: 200 },
+    { section: 'basic', name: 'GET regular Youpi file', method: 'GET', path: '/directory/youpi.bad_extension', expected: 200 },
+    { section: 'basic', name: 'GET missing file', method: 'GET', path: '/directory/does-not-exist', expected: 404 },
+    { section: 'basic', name: 'HEAD is rejected', method: 'HEAD', path: '/', expected: 405 },
+    { section: 'write', name: 'POST with empty body is rejected at root', method: 'POST', path: '/', expected: 405 },
+    {
+      section: 'write',
+      name: 'POST creates upload/post_body',
+      method: 'POST',
+      path: '/post_body',
+      body: 'created by browser test',
+      expected: 201
+    },
+    {
+      section: 'write',
+      name: 'POST duplicate gets a numbered filename',
+      method: 'POST',
+      path: '/post_body',
+      body: 'duplicate',
+      expected: 201
+    },
+    { section: 'write', name: 'DELETE created upload file', method: 'DELETE', path: '/post_body', expected: 200 },
+    { section: 'write', name: 'DELETE missing file', method: 'DELETE', path: '/post_body', expected: 404 },
+    {
+      section: 'write',
+      name: 'POST CGI receives body',
+      method: 'POST',
+      path: '/directory/youpi.bla',
+      body: 'cgi browser test',
+      expected: 200
+    },
+    {
+      section: 'errors',
+      name: 'POST body over location limit',
+      method: 'POST',
+      path: '/post_body',
+      body: 'x'.repeat(101),
+      expected: 413
+    },
+    { section: 'errors', name: 'DELETE directory is not allowed', method: 'DELETE', path: '/directory/', expected: 405 },
+    { section: 'errors', name: 'GET encoded unknown path', method: 'GET', path: '/%2e%2e/%2e%2e/etc/passwd', expected: 404 },
+    { section: 'errors', name: 'Unsupported method is rejected', method: 'OPTIONS', path: '/', expected: 501 },
+    { section: 'errors', name: 'Manual 400 check', manual: true, expected: 400, note: 'Requires malformed syntax or an unsafe decoded path.' },
+    { section: 'errors', name: 'Manual 403 check', manual: true, expected: 403, note: 'Requires a forbidden filesystem resource.' },
+    { section: 'errors', name: 'Manual 501 check', manual: true, expected: 501, note: 'Requires an internal unsupported-method branch.' },
+    { section: 'errors', name: 'Manual 500 check', manual: true, expected: 500, note: 'Requires an internal file/system failure.' },
+    { section: 'errors', name: 'Manual 502 check', manual: true, expected: 502, note: 'Requires an unavailable or failing CGI interpreter.' },
+    { section: 'errors', name: 'Manual 504 check', manual: true, expected: 504, note: 'Requires a CGI process that exceeds the timeout.' }
+  ];
+
+  function createRow(test) {
+    const row = document.createElement('article');
+    row.className = 'case';
+    row.innerHTML =
+      '<div><strong></strong><small></small></div>' +
+      '<div class="status">not run</div>' +
+      '<pre>Waiting...</pre>';
+    row.querySelector('strong').textContent = test.name;
+    row.querySelector('small').textContent = test.manual
+      ? 'Expected: ' + test.expected + ' (manual)'
+      : test.method + ' ' + test.path + ' - expected ' +
+        (test.expectRedirect ? 'redirect to 200' : test.expected);
+    sections[test.section].appendChild(row);
+    test.row = row;
+  }
+
+  tests.forEach(createRow);
+
+  function setResult(test, status, message, details) {
+    const statusNode = test.row.querySelector('.status');
+    statusNode.textContent = status;
+    statusNode.className = 'status ' + (status === 'PASS' ? 'pass' : status === 'FAIL' ? 'fail' : '');
+    test.row.querySelector('pre').textContent = message + '\n\n' + details;
+  }
+
+  async function runTest(test) {
+    if (test.manual) {
+      setResult(test, 'MANUAL', test.note, 'Not executed automatically.');
+      return;
+    }
+    setResult(test, 'RUNNING', 'Request in progress...', '');
+    try {
+      const response = await fetch(base + test.path, {
+        method: test.method,
+        body: test.method === 'POST' ? test.body : undefined,
+        headers: test.method === 'POST' ? { 'Content-Type': 'text/plain' } : undefined,
+        redirect: 'follow'
+      });
+      const body = await response.text();
+      const headers = Array.from(response.headers.entries())
+        .map(pair => pair[0] + ': ' + pair[1])
+        .join('\n');
+      const redirectTarget = new URL('/directory/', base).href;
+      const redirectedCorrectly = test.expectRedirect &&
+        response.redirected && response.url === redirectTarget;
+      const pass = test.expectRedirect
+        ? response.status === test.expected && redirectedCorrectly
+        : response.status === test.expected;
+      setResult(
+        test,
+        pass ? 'PASS' : 'FAIL',
+        test.expectRedirect
+          ? 'Received HTTP ' + response.status + ' after redirect (expected final HTTP ' +
+            test.expected + ')'
+          : 'Received HTTP ' + response.status + ' (expected ' + test.expected + ')',
+        'Headers:\n' + (headers || '(none)') + '\n\nBody (' + body.length + ' bytes):\n' + body.slice(0, 2000)
+      );
+    } catch (error) {
+      setResult(test, 'FAIL', 'Request failed: ' + error.message, '');
+    }
+  }
+
+  document.getElementById('run-all').addEventListener('click', async function () {
+    this.disabled = true;
+    // POST uses a fixed filename derived from /post_body, so make the
+    // creation/conflict/delete sequence repeatable after an earlier run.
+    await fetch(base + '/post_body', { method: 'DELETE' }).catch(function () {});
+    for (const test of tests) {
+      await runTest(test);
+    }
+    this.disabled = false;
+  });
+
+  document.getElementById('clear').addEventListener('click', function () {
+    tests.forEach(test => setResult(test, 'NOT RUN', 'Waiting...', ''));
+  });
+</script>
+</body>
+</html>

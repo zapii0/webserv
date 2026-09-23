@@ -20,7 +20,7 @@ enum Result
 class RequestParser
 {
 	private:
-		std::string _raw_request;
+		const std::string &_raw_request;
 		bool _is_valid;
 
 	public:

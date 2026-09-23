@@ -126,6 +126,13 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 				location.cgi_path = trim(new_str.substr(sep + 1));
 			}
 		}
+		else if (word == "client_max_body_size")
+		{
+			std::string size_str = trim(line.substr(space + 1));
+			if (!size_str.empty() && size_str[size_str.size() - 1] == ';')
+				size_str.resize(size_str.size() - 1);
+			location.client_max_body_size = static_cast<size_t>(atoi(trim(size_str).c_str()));
+		}
 	}
 }
 

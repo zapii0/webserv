@@ -6,6 +6,7 @@
 class ClientContext;
 
 void    ExecMethods(ClientContext &ctx);
+void ClientContextRoute(ClientContext *ctx);
 
 // Method Get
 void    BuildHeaders(ClientContext& ctx, std::string full_path);
@@ -19,7 +20,7 @@ void    GetMethod(ClientContext& ctx);
 
 // Method Post
 void    PostMethod(ClientContext &ctx);
-void    CreateAndWrite(std::string fullPath, ClientContext &ctx);
+void    CreateAndWrite(std::string &fullPath, ClientContext &ctx);
 
 // Method Delete
 void    DeleteMethod(ClientContext &ctx);
