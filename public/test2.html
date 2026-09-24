@@ -9,6 +9,7 @@
     button { padding: .6rem 1rem; margin: .3rem; cursor: pointer; }
     li { margin: .35rem 0; }
     .pass { color: #34d399; } .fail { color: #f87171; } .manual { color: #fbbf24; }
+    .manual-details { white-space: pre-wrap; margin: .25rem 0 0 1.2rem; color: #fbbf24; font-family: monospace; }
     #drop-zone { border: 2px dashed #60a5fa; padding: 2rem; margin: 1rem 0; text-align: center; }
   </style>
 </head>
@@ -16,6 +17,7 @@
   <h1>webserv HTTP tester</h1>
   <p>Base URL: <code id="base"></code></p>
   <button id="run">Run HTTP tests</button>
+  <button id="clear">Clear results</button>
   <ul id="results"></ul>
   <h2>Upload</h2>
   <div id="drop-zone">Drop a file here to POST it to /upload/&lt;filename&gt;</div>
@@ -25,32 +27,65 @@
     const base = window.location.origin;
     document.getElementById('base').textContent = base;
     const tests = [
-      ['GET root', 'GET', '/', 200],
-      ['GET missing file', 'GET', '/does-not-exist.html', 404],
-      ['HEAD is rejected', 'HEAD', '/', 405],
-      ['POST root is rejected', 'POST', '/', 405, 'test'],
-      ['POST CGI', 'POST', '/directory/youpi.bla', 200, 'cgi test'],
-      ['GET CGI fixture', 'GET', '/directory/youpi.bla', 200],
-      ['POST oversized body', 'POST', '/post_body', 413, 'x'.repeat(150)],
-      ['DELETE directory is rejected', 'DELETE', '/directory/', 405],
-      ['Path traversal is rejected', 'GET', '/../../../../etc/passwd', 404],
-      ['OPTIONS is unsupported', 'OPTIONS', '/', 501]
+      ['GET root', 'GET', '/', 200, undefined, 'Nginx: normalna odpowiedz dla istniejacego zasobu.'],
+      ['GET missing file - 404 Not Found', 'GET', '/does-not-exist.html', 404, undefined, 'Nginx: zasob nie istnieje.'],
+      ['GET directory listing - 200 OK', 'GET', '/upload/', 200, undefined, 'autoindex on: serwer generuje HTML z plikami katalogu.', undefined, 'Index of /upload/'],
+      ['HEAD is rejected - 405 Method Not Allowed', 'HEAD', '/', 405, undefined, 'Nginx: metoda nie jest dozwolona przez konfiguracje lokalizacji.'],
+      ['POST root is rejected - 405 Method Not Allowed', 'POST', '/', 405, 'test', 'Nginx: metoda POST nie jest dozwolona dla tego zasobu.'],
+      ['OPTIONS is unsupported - 501 Not Implemented', 'OPTIONS', '/', 501, undefined, 'Nginx: metoda niezaimplementowana przez serwer.'],
+      ['POST CGI', 'POST', '/directory/youpi.bla', 200, 'cgi test', 'CGI: poprawne wykonanie skryptu POST.'],
+      ['GET CGI fixture', 'GET', '/directory/youpi.bla', 200, undefined, 'CGI: poprawne wykonanie skryptu GET.'],
+      ['POST oversized body - 413 Content Too Large', 'POST', '/post_body', 413, 'x'.repeat(150), 'Nginx: client_max_body_size zostal przekroczony.'],
+      ['POST duplicate - 201 Created with numbered filename', 'POST', '/post_body', 201, 'duplicate', 'webserv: istnieje juz plik, wiec zapisuje kolejna wersje z numerowana nazwa.', 'prepare-conflict'],
+      ['DELETE directory - 403 Forbidden', 'DELETE', '/upload/', 403, undefined, 'Nginx: operacja na katalogu jest zabroniona.'],
+      ['Path traversal - 400 Bad Request', 'GET', '/%252e%252e/%252e%252e/etc/passwd', 400, undefined, 'Proba wyjscia poza folder public przez specjalne fragmenty sciezki.', 'manual:\nCO TEN TEST SPRAWDZA:\nSerwer powinien odrzucic adres, ktory probuje dostac sie poza swoj glowny folder z plikami.\n\nKROKI:\n1. Otworz terminal (aplikacje, w ktorej wpisuje sie polecenia).\n2. W pierwszym terminalu uruchom serwer: ./webserv config/default.conf\n3. Otworz drugi terminal.\n4. Przejdz do folderu projektu, np.: cd /home/sorbi/Documents/webserv\n5. Wklej i zatwierdz Enterem:\nprintf \'%b\' \'GET /%2e%2e/%2e%2e/etc/passwd HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n\' | nc 127.0.0.1 8080\n6. Znajdz pierwsza linie odpowiedzi. Powinna zawierac HTTP 400.'],
+      ['Malformed request line - 400 Bad Request', null, null, 400, undefined, 'Nieprawidlowo zbudowane pierwsze zdanie zadania HTTP.', 'manual:\nCO TEN TEST SPRAWDZA:\nKazde zadanie HTTP musi miec metode, adres i wersje protokolu. Tutaj celowo brakuje wersji HTTP.\n\nKROKI:\n1. Uruchom serwer w pierwszym terminalu: ./webserv config/default.conf\n2. Otworz drugi terminal.\n3. Wklej:\nprintf "GET /\\r\\nHost: localhost\\r\\n\\r\\n" | nc 127.0.0.1 8080\n4. Nacisnij Enter.\n5. Odpowiedz powinna zaczynac sie od HTTP 400.'],
+      ['Request timeout - 408 Request Timeout', null, null, 408, undefined, 'Klient zaczal zadanie, ale nie skonczyl go na czas.', 'manual:\nCO TEN TEST SPRAWDZA:\nSerwer czeka na dokonczenie zadania HTTP. Jesli klient wysyla tylko jego fragment i milczy, serwer po czasie przerywa oczekiwanie odpowiedzia 408.\n\nKROKI:\n1. Uruchom serwer w pierwszym terminalu.\n2. W drugim terminalu wpisz: nc 127.0.0.1 8080\n3. Nacisnij Enter.\n4. Wpisz tylko: GET / HTTP/1.1\n5. Nie naciskaj kolejny raz Enter i niczego wiecej nie wpisuj.\n6. Poczekaj około 5 sekund.\n7. Powinna pojawic sie odpowiedz HTTP 408 Request Timeout.'],
+      ['URI too long - 414 Request-URI Too Large', null, null, 414, undefined, 'Adres zasobu jest tak dlugi, ze przekracza limit serwera.', 'manual:\nCO TEN TEST SPRAWDZA:\nURI to adres zasobu, na przyklad /index.html. Tutaj tworzymy adres z 10 000 znakow.\n\nKROKI:\n1. Uruchom serwer na porcie 8080.\n2. Otworz drugi terminal.\n3. Upewnij sie, ze masz Python 3: python3 --version\n4. Wklej cale polecenie:\npython3 -c \'import socket; s=socket.create_connection(("127.0.0.1",8080)); s.sendall(("GET /"+"x"*10000+" HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n").encode()); print(s.recv(4096).decode())\'\n5. Powinna pojawic sie odpowiedz HTTP 414 URI Too Long.'],
+      ['Unsupported media type - 415 Unsupported Media Type', null, null, 415, undefined, 'Wyslane dane maja typ, ktorego endpoint nie akceptuje.', 'manual:\nCO TEN TEST SPRAWDZA:\nContent-Type mowi serwerowi, jaki rodzaj danych wysylamy. Lokalizacja /post_body akceptuje text/plain i application/octet-stream, ale odrzuca application/xml.\n\nKROKI:\n1. Uruchom serwer z konfiguracja config/default.conf.\n2. Otworz drugi terminal.\n3. Wykonaj:\ncurl -i -X POST -H "Content-Type: application/xml" --data \'<x/>\' http://127.0.0.1:8080/post_body\n4. Pierwsza linia odpowiedzi powinna zawierac HTTP 415 Unsupported Media Type.\n5. Dla porownania wykonaj:\ncurl -i -X POST -H "Content-Type: text/plain" --data \'hello\' http://127.0.0.1:8080/post_body\n6. Drugi request powinien zwrocic HTTP 201 Created.'],
+      ['Length required - 411 Length Required', null, null, 411, undefined, 'Wyslane body nie ma informacji o swojej dlugosci.', 'manual:\nCO TEN TEST SPRAWDZA:\nContent-Length informuje, ile znakow zawiera body zadania. Tutaj wysylamy body bez tego naglowka.\n\nKROKI:\n1. Uruchom serwer.\n2. Otworz drugi terminal.\n3. Wklej:\nprintf "POST /post_body HTTP/1.1\\r\\nHost: localhost\\r\\nContent-Type: text/plain\\r\\n\\r\\nhello" | nc 127.0.0.1 8080\n4. Oczekiwana odpowiedz to HTTP 411 Length Required.'],
+        ['Length required - 411 Length Required', null, null, 411, undefined, 'Wyslane body nie ma informacji o swojej dlugosci.', 'manual:\nCO TEN TEST SPRAWDZA:\nContent-Length informuje, ile znakow zawiera body zadania. Tutaj wysylamy body bez tego naglowka.\n\nKROKI:\n1. Uruchom serwer.\n2. Otworz drugi terminal.\n3. Wklej:\nprintf \'%b\' \'POST /post_body HTTP/1.1\\r\\nHost: localhost\\r\\nContent-Type: text/plain\\r\\n\\r\\nhello\' | nc 127.0.0.1 8080\n4. Pierwsza linia odpowiedzi powinna zawierac HTTP 411 Length Required.'],
+      ['Header fields too large - 431 Request Header Fields Too Large', null, null, 431, undefined, 'Naglowki zadania sa za duze.', 'manual:\nCO TEN TEST SPRAWDZA:\nNaglowki to linie takie jak Host albo Content-Type. W tym tescie jeden naglowek ma 10 000 znakow.\n\nKROKI:\n1. Uruchom serwer na porcie 8080.\n2. Otworz drugi terminal.\n3. Upewnij sie, ze masz Python 3.\n4. Wklej cale polecenie:\npython3 -c \'import socket; s=socket.create_connection(("127.0.0.1",8080)); s.sendall(("GET / HTTP/1.1\\r\\nHost: localhost\\r\\nX-Test: "+"x"*10000+"\\r\\n\\r\\n").encode()); print(s.recv(4096).decode())\'\n5. Pierwsza linia odpowiedzi powinna zawierac HTTP 431 Request Header Fields Too Large.'],
+      ['Bad gateway - 502 Bad Gateway', null, null, 502, undefined, 'Program CGI zakonczyl sie bledem, wiec serwer nie otrzymal poprawnej odpowiedzi.', 'manual:\nCO TEN TEST SPRAWDZA:\nCGI to zewnetrzny program uruchamiany przez webserv, na przyklad skrypt Python. Status 502 oznacza, ze ten program nie zadzialal poprawnie.\n\nKROKI:\n1. Uruchom konfiguracje zawierajaca location /cgi-bin oraz cgi .py /usr/bin/python3, zwykle na porcie 8088.\n2. Sprawdz, czy istnieje plik public/cgi-bin/failing.py z zawartoscia sys.exit(1).\n3. Uruchom serwer z ta konfiguracja.\n4. W drugim terminalu wykonaj: curl -i http://127.0.0.1:8088/cgi-bin/failing.py\n5. Poprawny wynik tego scenariusza to HTTP 502.'],
+      ['HTTP version unsupported - 505 HTTP Version Not Supported', null, null, 505, undefined, 'Klient uzywa wersji HTTP, ktorej serwer nie obsluguje.', 'manual:\nCO TEN TEST SPRAWDZA:\nHTTP/1.1 to wersja protokolu uzywana w tym projekcie. Tutaj celowo wysylamy HTTP/2.0.\n\nKROKI:\n1. Uruchom serwer na porcie 8080.\n2. Otworz drugi terminal.\n3. Wklej:\nprintf \'%b\' \'GET / HTTP/2.0\\r\\nHost: localhost\\r\\n\\r\\n\' | nc 127.0.0.1 8080\n4. Pierwsza linia odpowiedzi powinna zawierac HTTP 505 HTTP Version Not Supported.'],
+      ['Not implemented - 501 Not Implemented', null, null, 501, undefined, 'Klient uzywa metody, ktorej serwer nie zna.', 'manual:\nCO TEN TEST SPRAWDZA:\nGET, POST i DELETE sa metodami znanymi webserv. FOO jest wymyslona metoda i sluzy do sprawdzenia reakcji na nieznane polecenie.\n\nKROKI:\n1. Uruchom serwer na porcie 8080.\n2. Otworz drugi terminal.\n3. Wklej:\nprintf "FOO / HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n" | nc 127.0.0.1 8080\n4. Oczekuj HTTP 501 Not Implemented.']
     ];
     const results = document.getElementById('results');
-    function addResult(name, ok, detail) {
+    function addResult(name, ok, detail, manual) {
       const item = document.createElement('li');
-      item.className = ok ? 'pass' : 'fail';
-      item.textContent = (ok ? 'PASS ' : 'FAIL ') + name + ' - ' + detail;
+      item.className = manual ? 'manual' : ok ? 'pass' : 'fail';
+      item.textContent = (manual ? 'MANUAL ' : ok ? 'PASS ' : 'FAIL ') + name + ' - ' + detail;
+      if (manual) {
+        const instructions = document.createElement('div');
+        instructions.className = 'manual-details';
+        instructions.textContent = detail;
+        item.textContent = (manual ? 'MANUAL ' : '') + name;
+        item.appendChild(instructions);
+      }
       results.appendChild(item);
     }
+    async function prepareConflict() {
+      await fetch(base + '/post_body', { method: 'DELETE' });
+      await fetch(base + '/post_body', { method: 'POST', body: 'first' });
+    }
     async function runTest(test) {
+      if (test[6] && test[6].indexOf('manual:') === 0) {
+        addResult(test[0], false, test[5] + ' | ' + test[6].slice(8), true);
+        return;
+      }
+      if (test[6] === 'prepare-conflict') await prepareConflict();
       const response = await fetch(base + test[2], {
         method: test[1],
         body: test[1] === 'POST' ? test[4] : undefined,
         headers: test[1] === 'POST' ? { 'Content-Type': 'text/plain' } : undefined,
         redirect: 'manual'
       });
-      addResult(test[0], response.status === test[3], response.status + ' (expected ' + test[3] + ')');
+      const body = await response.text();
+      const bodyMatches = !test[7] || body.indexOf(test[7]) !== -1;
+      addResult(test[0], response.status === test[3] && bodyMatches,
+        response.status + ' (expected ' + test[3] + ')' +
+        (test[7] ? ' | body contains "' + test[7] + '": ' + bodyMatches : '') +
+        ' - ' + test[5]);
     }
     document.getElementById('run').addEventListener('click', async function () {
       results.textContent = '';
@@ -58,6 +93,9 @@
         try { await runTest(test); }
         catch (error) { addResult(test[0], false, error.message); }
       }
+    });
+    document.getElementById('clear').addEventListener('click', function () {
+      results.textContent = '';
     });
     const dropZone = document.getElementById('drop-zone');
     const uploadResult = document.getElementById('upload-result');

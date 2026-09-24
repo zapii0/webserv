@@ -81,6 +81,29 @@ void Parser::parseLocationBlock(std::ifstream &file, LocationConfig &location)
 					location.allowed_methods.push_back(one_method);
 			}
 		}
+		else if (word == "allowed_content_types")
+		{
+			std::string new_str = trim(line.substr(space + 1));
+			while (!new_str.empty())
+			{
+				size_t next_space = new_str.find(' ');
+				std::string content_type;
+				if (next_space != std::string::npos)
+				{
+					content_type = new_str.substr(0, next_space);
+					new_str = trim(new_str.substr(next_space + 1));
+				}
+				else
+				{
+					content_type = new_str;
+					new_str.clear();
+				}
+				if (!content_type.empty() && content_type[content_type.size() - 1] == ';')
+					content_type.resize(content_type.size() - 1);
+				if (!content_type.empty())
+					location.allowed_content_types.push_back(content_type);
+			}
+		}
 		else if (word == "autoindex")
 		{
 			std::string new_str = line.substr(space + 1);

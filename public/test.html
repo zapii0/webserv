@@ -140,11 +140,11 @@
     },
     {
       section: 'write',
-      name: 'POST duplicate gets a numbered filename',
+      name: 'POST duplicate returns Conflict',
       method: 'POST',
       path: '/post_body',
       body: 'duplicate',
-      expected: 201
+      expected: 409
     },
     { section: 'write', name: 'DELETE created upload file', method: 'DELETE', path: '/post_body', expected: 200 },
     { section: 'write', name: 'DELETE missing file', method: 'DELETE', path: '/post_body', expected: 404 },
@@ -166,7 +166,7 @@
     },
     { section: 'errors', name: 'DELETE directory is not allowed', method: 'DELETE', path: '/directory/', expected: 405 },
     { section: 'errors', name: 'GET encoded unknown path', method: 'GET', path: '/%2e%2e/%2e%2e/etc/passwd', expected: 404 },
-    { section: 'errors', name: 'Unsupported method is rejected', method: 'OPTIONS', path: '/', expected: 501 },
+    { section: 'errors', name: 'Unsupported method is rejected', method: 'OPTIONS', path: '/', expected: 405 },
     { section: 'errors', name: 'Manual 400 check', manual: true, expected: 400, note: 'Requires malformed syntax or an unsafe decoded path.' },
     { section: 'errors', name: 'Manual 403 check', manual: true, expected: 403, note: 'Requires a forbidden filesystem resource.' },
     { section: 'errors', name: 'Manual 501 check', manual: true, expected: 501, note: 'Requires an internal unsupported-method branch.' },

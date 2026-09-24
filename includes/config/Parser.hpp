@@ -14,6 +14,7 @@ struct LocationConfig
 	std::string path; 
 	std::string default_file; 
 	std::vector<std::string> allowed_methods; 
+	std::vector<std::string> allowed_content_types;
 	bool autoindex;
 	int return_code;
 	std::string return_url; 

@@ -1,18 +1,93 @@
 #include "../../includes/ClientContext.hpp"
 #include "../../includes/Methods.hpp"
+#include <dirent.h>
 #include <sstream>
+
+static bool autoindexEnabled(const ClientContext &ctx)
+{
+    size_t longest_match = 0;
+    bool enabled = false;
+    for (size_t i = 0; i < ctx.Config.locations.size(); ++i)
+    {
+        const std::string &location = ctx.Config.locations[i].path;
+        bool matches = ctx.path.find(location) == 0;
+        if (matches && location != "/" && location[location.length() - 1] != '/' &&
+            ctx.path.length() > location.length() &&
+            ctx.path[location.length()] != '/')
+            matches = false;
+        if (matches && location.length() >= longest_match)
+        {
+            longest_match = location.length();
+            enabled = ctx.Config.locations[i].autoindex;
+        }
+    }
+    return enabled;
+}
+
+static std::string htmlEscape(const std::string &value)
+{
+    std::string escaped;
+    for (size_t i = 0; i < value.length(); ++i)
+    {
+        if (value[i] == '&') escaped += "&amp;";
+        else if (value[i] == '<') escaped += "&lt;";
+        else if (value[i] == '>') escaped += "&gt;";
+        else if (value[i] == '"') escaped += "&quot;";
+        else escaped += value[i];
+    }
+    return escaped;
+}
+
+static bool buildDirectoryListing(ClientContext &ctx, const std::string &path)
+{
+    if (!autoindexEnabled(ctx))
+        return false;
+
+    DIR *directory = opendir(path.c_str());
+    if (directory == NULL)
+        return false;
+
+    std::ostringstream html;
+    html << "<!doctype html><html><head><meta charset=\"utf-8\"><title>Index of "
+         << htmlEscape(ctx.path) << "</title></head><body><h1>Index of "
+         << htmlEscape(ctx.path) << "</h1><ul>";
+    struct dirent *entry;
+    while ((entry = readdir(directory)) != NULL)
+    {
+        std::string name = entry->d_name;
+        if (name == "." || name == "..")
+            continue;
+        html << "<li><a href=\"" << htmlEscape(ctx.path)
+             << (ctx.path[ctx.path.length() - 1] == '/' ? "" : "/")
+             << htmlEscape(name) << "\">" << htmlEscape(name) << "</a></li>";
+    }
+    closedir(directory);
+    html << "</ul></body></html>";
+
+    ctx.response_body = html.str();
+    ctx.status_code = 200;
+    ctx.is_directory_listing = true;
+    return true;
+}
 
 void GetMethod(ClientContext& ctx) {
     std::string full_path = ctx.resolved_path.empty() ? ctx.path : ctx.resolved_path;
 
     if (isPathSafe(full_path))
-        FileCheck(full_path, ctx);
+    {
+        struct stat path_info;
+        if (stat(full_path.c_str(), &path_info) == 0 && S_ISDIR(path_info.st_mode) &&
+            buildDirectoryListing(ctx, full_path))
+            BuildHeaders(ctx, full_path);
+        else
+            FileCheck(full_path, ctx);
+    }
     else
         ctx.status_code = 400;
 
-    if (ctx.status_code == 200)
+    if (ctx.status_code == 200 && !ctx.is_directory_listing)
         OpenAndReadFile(full_path, ctx);
-    else
+    else if (ctx.status_code != 200)
         errorPageGetter(ctx);
 
     BuildHeaders(ctx, full_path);
@@ -33,7 +108,7 @@ void    BuildHeaders(ClientContext& ctx, std::string full_path) {
     if (ctx.status_code == 200)
     {
         status_msg = "OK";
-        mimeType = MimeTypeSetter(full_path);
+        mimeType = ctx.is_directory_listing ? "text/html" : MimeTypeSetter(full_path);
     }
     else if (ctx.status_code == 201)
         status_msg = "Created";
@@ -51,10 +126,20 @@ void    BuildHeaders(ClientContext& ctx, std::string full_path) {
         status_msg = "Not Found";
     else if (ctx.status_code == 405)
         status_msg = "Method Not Allowed";
+    else if (ctx.status_code == 408)
+        status_msg = "Request Timeout";
+        else if (ctx.status_code == 411)
+            status_msg = "Length Required";
     else if (ctx.status_code == 409)
         status_msg = "Conflict";
     else if (ctx.status_code == 413)
         status_msg = "Payload Too Large";
+    else if (ctx.status_code == 414)
+        status_msg = "URI Too Long";
+    else if (ctx.status_code == 415)
+        status_msg = "Unsupported Media Type";
+    else if (ctx.status_code == 431)
+        status_msg = "Request Header Fields Too Large";
     else if (ctx.status_code == 501)
         status_msg = "Not Implemented";
     else if (ctx.status_code == 502)
@@ -66,7 +151,7 @@ void    BuildHeaders(ClientContext& ctx, std::string full_path) {
     else
         status_msg = "Internal Server Error";
 
-    ctx.response_headers = "HTTP/1.1 " + status_ss.str() + " " + status_msg + "\r\n";
+    ctx.response_headers = "HTTP/1.0 " + status_ss.str() + " " + status_msg + "\r\n";
     ctx.response_headers += "Content-Type: " + mimeType + "\r\n";
     ctx.response_headers += "Content-Length: " + len_ss.str() + "\r\n";
     ctx.response_headers += "Connection: close\r\n";

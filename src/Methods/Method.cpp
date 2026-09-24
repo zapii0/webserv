@@ -15,7 +15,7 @@ void ExecMethods(ClientContext &ctx) {
         BuildHeaders(ctx, ctx.path);
         return;
     }
-    if (ctx.method == "POST") {
+    if (ctx.method == "GET" || ctx.method == "POST") {
         std::string script_path;
         std::string interpreter;
         if (!ctx.isCgi() && isCgiRequest(ctx, script_path, interpreter))
@@ -119,6 +119,9 @@ void ClientContextRoute(ClientContext *ctx) {
     if (longest_match > 0 && matched_index != -1) {
         // Usuwamy z zapytania część pasującą do location (np. usuwamy "/directory/")
         uri_remainder = ctx->path.substr(longest_match);
+        if (ctx->Config.locations[matched_index].root.empty() &&
+            ctx->Config.locations[matched_index].path != "/")
+            uri_remainder = ctx->path;
     } else {
         uri_remainder = ctx->path;
     }

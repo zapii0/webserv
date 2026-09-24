@@ -55,6 +55,7 @@ class ClientContext {
         time_t last_activity;
 
         int status_code;
+        bool is_directory_listing;
         std::string response_headers;
         std::string response_body;
         std::string response_left;
@@ -77,6 +78,7 @@ class ClientContext {
               chunked_body_initialized(false),
               last_activity(time(NULL)),
               status_code(200),
+              is_directory_listing(false),
               cgi_raw_output(""),
               cgi_start_time(0)
         {

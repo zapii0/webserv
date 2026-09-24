@@ -250,10 +250,19 @@ void Poller::checkCgiTimeouts()
 
         if (!ctx.isCgi() && now - ctx.last_activity >= 5)
         {
-            close(it->first);
-            removePollFd(it->first);
-            _clients.erase(it->first);
-            return;
+                ctx.status_code = 408;
+                errorPageGetter(ctx);
+                BuildHeaders(ctx, ctx.path);
+                for (size_t i = 0; i < _pollfds.size(); ++i)
+                {
+                    if (_pollfds[i].fd == it->first)
+                    {
+                        _pollfds[i].events = POLLOUT;
+                        break;
+                    }
+                }
+                ctx.last_activity = now;
+                continue;
         }
 
         if (ctx.isCgi() && ctx.cgi_start_time > 0 && (now - ctx.last_activity) >= 300)
@@ -284,6 +293,42 @@ void Poller::checkCgiTimeouts()
                 {
                     _pollfds[i].events = POLLOUT;
                     break;
+                }
+            }
+        }
+
+        if (ctx.isCgi() && ctx.getCgiPid() > 0)
+        {
+            int cgi_status = 0;
+            pid_t finished_pid = waitpid(ctx.getCgiPid(), &cgi_status, WNOHANG);
+            if (finished_pid == ctx.getCgiPid())
+            {
+                int pipe_fd = ctx.cgi_pipe_out[0];
+                if (pipe_fd != -1)
+                {
+                    close(pipe_fd);
+                    removePollFd(pipe_fd);
+                    _pipe_to_client_fd.erase(pipe_fd);
+                    ctx.cgi_pipe_out[0] = -1;
+                }
+                ctx.setCgiPid(-1);
+                ctx.setIsCgi(false);
+                if (WIFEXITED(cgi_status) && WEXITSTATUS(cgi_status) != 0 &&
+                    ctx.cgi_raw_output.empty())
+                {
+                    ctx.status_code = 502;
+                    errorPageGetter(ctx);
+                    BuildHeaders(ctx, ctx.path);
+                }
+                else
+                    parseCgiOutput(ctx);
+                for (size_t i = 0; i < _pollfds.size(); ++i)
+                {
+                    if (_pollfds[i].fd == ctx.getClientFd())
+                    {
+                        _pollfds[i].events = POLLOUT;
+                        break;
+                    }
                 }
             }
         }
