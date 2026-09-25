@@ -3,6 +3,8 @@
 
 #include "ClientContext.hpp"
 
+extern bool g_debug;
+
 class ClientContext;
 
 void    ExecMethods(ClientContext &ctx);

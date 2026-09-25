@@ -32,8 +32,11 @@ void    PostMethod(ClientContext &ctx) {
     else
         errorPageGetter(ctx);
     BuildHeaders(ctx, fullPath);
-    std::cout << "POST Full Path: " << fullPath << std::endl;
-    std::cout << "Status Code: " << ctx.status_code << std::endl;
+    if (g_debug)
+    {    
+        std::cout << "POST Full Path: " << fullPath << std::endl;
+        std::cout << "Status Code: " << ctx.status_code << std::endl;
+    }
 }
 
 void    CreateAndWrite(std::string &fullPath, ClientContext &ctx) {

@@ -12,6 +12,8 @@
 # include "ServerSocket.hpp"
 # include <map>
 
+extern bool g_debug;
+
 class Poller
 {
 private:

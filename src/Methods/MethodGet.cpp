@@ -92,7 +92,10 @@ void GetMethod(ClientContext& ctx) {
 
     BuildHeaders(ctx, full_path);
 
-    std::cout << "Full Path: " << full_path << std::endl;
+    if (g_debug)
+    {
+        std::cout << "GET Full Path: " << full_path << std::endl;
+    }
 }
 
 
@@ -240,9 +243,12 @@ void    OpenAndReadFile(std::string full_path, ClientContext &ctx) {
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0)
     {
         ctx.response_body.append(buffer, bytes_read);
-        std::cout << "file: ";
-        std::cout.write(buffer, bytes_read);
-        std::cout << std::endl;
+        // if (g_debug)
+        // {
+        //     std::cout << "file: ";
+        //     std::cout.write(buffer, bytes_read);
+        //     std::cout << std::endl;
+        // }
     }
     close(fd);
 

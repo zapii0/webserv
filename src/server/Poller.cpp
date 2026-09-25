@@ -14,9 +14,12 @@ Poller::Poller(std::vector<ServerConfig> servers)
         addPollFd(_sockets[i].getFd(), POLLIN);
     }
 
-    for (size_t i = 0; i < _pollfds.size(); ++i)
+    if (g_debug)
     {
-        std::cout << _pollfds[i].fd << _pollfds[i].events << _pollfds[i].revents << std::endl;
+        for (size_t i = 0; i < _pollfds.size(); ++i)
+        {
+            std::cout << "< server fd: " << _pollfds[i].fd << ", events: " << (_pollfds[i].events == 1 ? "POLLIN" : "POLLOUT") << ", revents: " << (_pollfds[i].revents == 1 ? "REVENT" : "NO_REVENT") << " >\n";
+        }
     }
 }
 
@@ -67,8 +70,14 @@ ServerConfig Poller::findServerConfig(int fd)
 
 void Poller::handleListeningSocket(int fd)
 {
-    std::cout << "\033[1;31m" << "server " << fd << " is ready to accept" << "\033[0m" << std::endl;
-    int clientFd = accept(fd, NULL, NULL);
+    if (g_debug)
+    {
+        std::cout << "\033[1;31m" << "server " << fd << " is ready to accept" << "\033[0m" << std::endl;
+    }
+    struct sockaddr_in client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+
+    int clientFd = accept(fd, (struct sockaddr *)&client_addr, &addr_len);
     
     if (clientFd < 0)
     {
@@ -80,8 +89,11 @@ void Poller::handleListeningSocket(int fd)
 
     _clients.insert(std::pair<int, ClientContext>(clientFd, ClientContext(clientFd)));
     _clients.at(clientFd).Config = findServerConfig(fd);
-    std::cout << _clients.at(clientFd).Config.root << std::endl;
     addPollFd(clientFd, POLLIN);
+     if (g_debug)
+     {
+        std::cout << "\033[1;31m" << "New client " << clientFd << ", with address " << inet_ntoa(client_addr.sin_addr) << ":" << ntohs(client_addr.sin_port) << " connected" << "\033[0m\n\n";
+     }
 }
 
 void Poller::removePollFd(int fd)
@@ -98,8 +110,10 @@ void Poller::removePollFd(int fd)
 
 void Poller::recvFromClient(int fd)
 {
-    std::cout << "\033[1;31m" << "receiving from client" << "\033[0m" << std::endl;
-    
+    if (g_debug)
+    {
+        std::cout << "\033[1;31m" << "receiving from client" << "\033[0m" << std::endl;
+    }
     char buffer[1024] = {0};
 
     _clients.at(fd).last_activity = time(NULL);
@@ -139,8 +153,11 @@ void Poller::recvFromClient(int fd)
     
     if (result == PARSE_COMPLETE)
     {
-        std::cout << "\033[1;31m" << "request parsed successfully" << "\033[0m" << std::endl;
-        std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
+        if (g_debug)
+        {
+            std::cout << "\033[1;31m" << "request parsed successfully" << "\033[0m" << std::endl;
+            std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
+        }
         ExecMethods(_clients.at(fd));
         if (_clients.at(fd).isCgi())
         {
@@ -165,7 +182,10 @@ void Poller::recvFromClient(int fd)
     }
     else if (result == PARSE_ERROR)
     {
-        std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
+        if (g_debug)
+        {
+            std::cout << "Raw request: " << _clients.at(fd).raw_buffer;
+        }
         errorPageGetter(_clients.at(fd));
         BuildHeaders(_clients.at(fd), _clients.at(fd).path);
         for (size_t i = 0; i < _pollfds.size(); ++i)
@@ -337,7 +357,10 @@ void Poller::checkCgiTimeouts()
 
 void Poller::sendToClient(int fd)
 {
-    std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
+    if(g_debug)
+    {
+        std::cout << "\033[1;31m" << "sending to client" << "\033[0m" << std::endl;
+    }
     _clients.at(fd).last_activity = time(NULL);
 
     size_t offset = _clients.at(fd).getBytesSent();
@@ -412,6 +435,11 @@ void Poller::sendToClient(int fd)
 
     if (total_size == _clients.at(fd).getBytesSent())
     {
+        if (g_debug)
+        {
+            std::cout << "Response: " << _clients.at(fd).response_headers << _clients.at(fd).response_body;
+            std::cout << "\033[1;31m" << "response sent successfully" << "\033[0m" << std::endl;
+        }
         if (_clients.at(fd).isCgi())
         {
             if (_clients.at(fd).getCgiPid() > 0)
@@ -431,8 +459,10 @@ void Poller::sendToClient(int fd)
         removePollFd(fd);
         _clients.erase(fd);
     }
-    else
+    else if (g_debug)
+    {
         std::cout << "\nstill sending...\n";
+    }
 }
 
 
