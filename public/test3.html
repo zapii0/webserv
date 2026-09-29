@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>WebServ Tester 42</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #1e1e1e; color: #d4d4d4; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .panel { background-color: #252526; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); margin-bottom: 20px; }
+        h1, h2 { color: #569cd6; margin-top: 0; }
+        label { display: block; margin-top: 10px; font-weight: bold; color: #9cdcfe; }
+        input, select, textarea { width: 100%; padding: 10px; margin-top: 5px; background-color: #3c3c3c; color: #fff; border: 1px solid #555; border-radius: 4px; box-sizing: border-box; }
+        button { margin-top: 15px; padding: 10px 20px; background-color: #0e639c; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        button:hover { background-color: #1177bb; }
+        pre { background-color: #000; padding: 15px; border-radius: 4px; overflow-x: auto; color: #ce9178; }
+        .status-200 { color: #b5cea8; font-weight: bold; }
+        .status-error { color: #f44747; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <h1>🚀 WebServ HTTP Tester</h1>
+        
+        <label>Ścieżka (URL / Location):</label>
+        <select id="path" onchange="updateCustomPath()">
+            <option value="/">/ (Główny katalog)</option>
+            <option value="/upload/plik.txt">/upload/plik.txt (Test POST/DELETE)</option>
+            <option value="/post_body">/post_body (Test limitu 100 bajtów)</option>
+            <option value="/directory/test.bla">/directory/test.bla (Test CGI)</option>
+            <option value="/github">/github (Test przekierowania 301)</option>
+            <option value="custom">Własna ścieżka...</option>
+        </select>
+        <input type="text" id="customPath" placeholder="Wpisz np. /tajne/plik.txt" style="display: none;">
+
+        <label>Metoda HTTP:</label>
+        <select id="method">
+            <option value="GET">GET (Pobierz)</option>
+            <option value="POST">POST (Wyślij / Utwórz)</option>
+            <option value="DELETE">DELETE (Usuń)</option>
+        </select>
+
+        <label>Nagłówek Content-Type (dla POST):</label>
+        <select id="contentType">
+            <option value="text/plain">text/plain</option>
+            <option value="application/octet-stream">application/octet-stream</option>
+            <option value="application/json">application/json</option>
+            <option value="text/x-python">text/x-python (Zablokowany w /post_body)</option>
+        </select>
+
+        <label>Ciało żądania (Body):</label>
+        <textarea id="body" rows="4" placeholder="Wpisz dane do wysłania (dla GET zostanie zignorowane)..."></textarea>
+
+        <button onclick="sendRequest()">Wyślij żądanie do serwera</button>
+    </div>
+
+    <div class="panel">
+        <h2>Odpowiedź serwera:</h2>
+        <div id="statusLabel" style="margin-bottom: 10px; font-size: 1.2em;">Brak zapytania</div>
+        <pre id="responseOutput">Czekam na akcję...</pre>
+    </div>
+
+    <script>
+        function updateCustomPath() {
+            const pathSelect = document.getElementById('path').value;
+            document.getElementById('customPath').style.display = (pathSelect === 'custom') ? 'block' : 'none';
+        }
+
+        async function sendRequest() {
+            let urlPath = document.getElementById('path').value;
+            if (urlPath === 'custom') {
+                urlPath = document.getElementById('customPath').value;
+            }
+            
+            const method = document.getElementById('method').value;
+            const bodyContent = document.getElementById('body').value;
+            const contentType = document.getElementById('contentType').value;
+            const output = document.getElementById('responseOutput');
+            const statusLabel = document.getElementById('statusLabel');
+
+            output.innerText = "Wysyłanie...";
+            statusLabel.innerText = "Status: Ładowanie...";
+            statusLabel.className = "";
+
+            const options = {
+                method: method,
+                headers: {}
+            };
+
+            // GET i DELETE z założenia nie powinny mieć ciała żądania w specyfikacji HTTP/1.1
+            if (method === 'POST') {
+                options.body = bodyContent;
+                options.headers['Content-Type'] = contentType;
+            }
+
+            try {
+                const response = await fetch(urlPath, options);
+                
+                // Wyświetlanie statusu
+                statusLabel.innerText = `Status HTTP: ${response.status} ${response.statusText}`;
+                statusLabel.className = response.ok ? "status-200" : "status-error";
+
+                // Czytanie nagłówków z odpowiedzi
+                let headersText = "--- NAGŁÓWKI ODPOWIEDZI ---\n";
+                for (let [key, value] of response.headers) {
+                    headersText += `${key}: ${value}\n`;
+                }
+
+                // Czytanie ciała odpowiedzi
+                const responseText = await response.text();
+                
+                output.innerText = `${headersText}\n--- CIAŁO ODPOWIEDZI ---\n${responseText || "(Puste ciało odpowiedzi)"}`;
+            } catch (error) {
+                statusLabel.innerText = "Błąd sieci / Brak połączenia (Broken Pipe?)";
+                statusLabel.className = "status-error";
+                output.innerText = error;
+            }
+        }
+    </script>
+</body>
+</html>
