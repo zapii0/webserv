@@ -1,0 +1,718 @@
+WYJASNIENIE OBSLUGI METOD HTTP W WEBSERV
+==========================================
+
+Ten plik opisuje dzialanie:
+
+  src/Methods/Method.cpp
+  src/Methods/MethodGet.cpp
+  src/Methods/MethodPost.cpp
+  src/Methods/MethodDelete.cpp
+  src/Methods/CgiHandler.cpp
+
+Opis zaklada, ze ClientContext przechowuje dane jednego requestu klienta.
+
+
+1. ClientContext - wspolny kontekst requestu
+--------------------------------------------
+
+Najwazniejsze pola:
+
+  ctx.method
+      Metoda HTTP, np. GET, POST albo DELETE.
+
+  ctx.path
+      URI widoczne dla klienta, np. /index.html albo /upload/file.txt.
+
+  ctx.resolved_path
+      Sciezka fizyczna na dysku, np. ./public/index.html.
+      To wazne rozroznienie: ctx.path jest sciezka HTTP, a
+      ctx.resolved_path jest sciezka systemu plikow.
+
+  ctx.status_code
+      Kod odpowiedzi HTTP, np. 200, 404 albo 500.
+
+  ctx.request_body
+      Dane przeslane przez klienta, najczesciej body requestu POST.
+
+  ctx.response_body
+      Tresc, ktora serwer wysle klientowi.
+
+  ctx.response_headers
+      Naglowki koncowej odpowiedzi HTTP.
+
+  ctx.Config
+      Konfiguracja serwera: root, locations, dozwolone metody,
+      strony bledow, ustawienia CGI itd.
+
+
+2. Glowny przeplyw - ExecMethods()
+-----------------------------------
+
+ExecMethods(ClientContext &ctx) jest glowna funkcja wybierajaca sposob
+obslugi requestu.
+
+Najpierw wykonywane jest:
+
+  ClientContextRoute(&ctx);
+
+Routing:
+
+  - szuka pasujacego location,
+  - wybiera najdluzsze dopasowanie,
+  - ustala root,
+  - sprawdza dozwolone metody,
+  - tworzy fizyczna sciezke pliku,
+  - zapisuje ja w ctx.resolved_path.
+
+Przyklad:
+
+  URI:       /images/logo.png
+  root:      ./public
+  wynik:     ./public/images/logo.png
+
+Nastepnie wykonywane jest DebugClientContext(&ctx). Funkcja ta wypisuje
+na terminal metode, sciezke, status, naglowki i konfiguracje. Jest tylko
+pomocnicza i nie zmienia odpowiedzi.
+
+Jesli routing ustawil status 301, serwer buduje naglowki i konczy obsluge.
+Dzieje sie tak np. przy przekierowaniu:
+
+  /images  ->  /images/
+
+Jesli status jest rozny od 200 i 0, oznacza to blad wykryty podczas
+routingu. Wtedy:
+
+  errorPageGetter(ctx);
+  BuildHeaders(ctx, ctx.path);
+  return;
+
+errorPageGetter laduje odpowiednia strone bledu, a BuildHeaders tworzy
+naglowki.
+
+Nastepnie dla GET i POST sprawdzane jest CGI. Funkcja isCgiRequest
+rozpoznaje np. rozszerzenie .py i wybiera interpreter. Jesli request jest
+CGI, wykonywane jest:
+
+  ExecCgi(ctx, script_path, interpreter);
+
+Zwykly handler GET albo POST nie jest wtedy uruchamiany.
+
+Jesli request nie jest CGI, wybierany jest handler:
+
+  GET     -> GetMethod(ctx)
+  POST    -> PostMethod(ctx)
+  DELETE  -> DeleteMethod(ctx)
+
+Kazda inna metoda dostaje:
+
+  501 Not Implemented
+
+
+3. Routing - ClientContextRoute()
+---------------------------------
+
+Funkcja przechodzi po wszystkich wpisach location.
+
+  size_t longest_match = 0;
+  int matched_index = -1;
+
+longest_match przechowuje dlugosc najlepszego dopasowania, a
+matched_index indeks location w konfiguracji.
+
+Dopasowanie sprawdza, czy URI zaczyna sie od sciezki location.
+
+Przyklad:
+
+  location /
+  location /api/
+  location /api/users/
+
+Dla requestu /api/users/list wybrane zostanie /api/users/, bo jest
+najdluzszym pasujacym prefiksem.
+
+Kod obsluguje tez brak koncowego slash. Dla location /upload/ i requestu
+/upload moze ustawic przekierowanie do /upload/.
+
+Po wybraniu location:
+
+  - root location zastepuje globalny root, jesli jest ustawiony,
+  - pobierany jest default_file,
+  - pobierana jest lista allowed_methods,
+  - lokalny client_max_body_size moze zastapic globalny limit.
+
+Dla requestu / bez default_file uzywany jest index.html.
+
+Nastepnie kod sprawdza rozszerzenia CGI z konfiguracji. Jesli URI konczy
+sie takim rozszerzeniem, request jest traktowany jako CGI i omija zwykle
+sprawdzanie allowed_methods.
+
+Jesli metoda nie znajduje sie w allowed_methods, ustawiany jest status:
+
+  405 Method Not Allowed
+
+Kolejny etap wylicza uri_remainder, czyli czesc URI pozostajaca po
+odcieciu location. Nastepnie kod normalizuje slashe i skleja:
+
+  active_root + uri_remainder
+
+Na przyklad:
+
+  active_root:   ./public
+  remainder:     /index.html
+  wynik:         ./public/index.html
+
+Jesli wynik wskazuje na katalog, ale nie konczy sie slashem, generowane
+jest przekierowanie 301 do URI z koncowym slashem.
+
+Jesli sciezka konczy sie slashem i istnieje default_file, plik ten jest
+doklejany do sciezki.
+
+Na koncu wynik trafia do:
+
+  ctx->resolved_path = physical_path;
+
+
+4. GET - GetMethod()
+--------------------
+
+GetMethod najpierw wybiera sciezke:
+
+  ctx.resolved_path, jesli istnieje,
+  albo ctx.path, jesli resolved_path jest puste.
+
+Nastepnie wywoluje isPathSafe. Funkcja odrzuca sciezki zawierajace ../
+albo konczace sie na ... Ma to zapobiegac prostemu path traversal, np.:
+
+  ../../etc/passwd
+
+Jesli sciezka jest bezpieczna, wykonywany jest stat().
+
+Jesli sciezka jest katalogiem i autoindex jest wlaczony, wywolywane jest
+buildDirectoryListing. Funkcja:
+
+  - otwiera katalog przez opendir,
+  - przechodzi po wpisach przez readdir,
+  - pomija . i ..,
+  - tworzy link HTML do kazdego wpisu,
+  - zamyka katalog przez closedir,
+  - zapisuje HTML w response_body,
+  - ustawia status 200.
+
+Nazwy plikow i sciezka przechodza przez htmlEscape, aby znaki &, <, > i
+cudzyslow nie mogly zmienic struktury wygenerowanego HTML.
+
+Jesli nie jest to listing, wywolywane jest FileCheck.
+
+FileCheck przez stat sprawdza:
+
+  ENOENT  -> 404 Not Found
+  EACCES  -> 403 Forbidden
+  inny    -> 500 Internal Server Error
+
+Jesli sciezka istnieje, ale nie jest zwyklym plikiem, ustawiany jest 403.
+Poprawny zwykly plik dostaje status 200.
+
+Dla poprawnego pliku GetMethod wywoluje OpenAndReadFile. Funkcja:
+
+  - otwiera plik przez open(..., O_RDONLY),
+  - czyta go porcjami po 4096 bajtow,
+  - dopisuje porcje do response_body,
+  - zamyka deskryptor,
+  - przy bledzie odczytu ustawia 500 i czysci body.
+
+Jesli wystapil blad, GetMethod wywoluje errorPageGetter.
+Na koncu zawsze wywoluje BuildHeaders.
+
+
+5. BuildHeaders()
+-----------------
+
+BuildHeaders tworzy finalne naglowki HTTP.
+
+Najpierw oblicza:
+
+  Content-Length = response_body.size()
+
+Nastepnie tlumaczy kod na opis:
+
+  200 -> OK
+  201 -> Created
+  204 -> No Content
+  301 -> Moved Permanently
+  400 -> Bad Request
+  403 -> Forbidden
+  404 -> Not Found
+  405 -> Method Not Allowed
+  500 -> Internal Server Error
+  501 -> Not Implemented
+
+Dla statusu 200 wybierany jest MIME type przez MimeTypeSetter.
+Przykladowe mapowania:
+
+  .html -> text/html
+  .css  -> text/css
+  .js   -> application/javascript
+  .json -> application/json
+  .png  -> image/png
+  .jpg  -> image/jpeg
+  .txt  -> text/plain
+
+Przyklad gotowych naglowkow:
+
+  HTTP/1.0 200 OK
+  Content-Type: text/html
+  Content-Length: 123
+  Connection: close
+
+  <body odpowiedzi>
+
+Pusta linia oddziela naglowki od body. Przy przekierowaniu dodawany jest
+takze naglowek Location.
+
+
+6. RootPathJoin()
+-----------------
+
+RootPathJoin laczy URI z katalogiem root.
+
+Dla:
+
+  path = /index.html
+  root = public
+
+wynik to:
+
+  ./public/index.html
+
+Dla path "/" funkcja automatycznie wybiera:
+
+  ./public/index.html
+
+
+7. POST - PostMethod()
+----------------------
+
+PostMethod wyciaga nazwe pliku po ostatnim slashu.
+
+Dla:
+
+  /upload/test.txt
+
+nazwa pliku to:
+
+  test.txt
+
+Nastepnie funkcja tworzy katalog docelowy:
+
+  ctx.Config.root + "/upload"
+
+i wylicza sciezke:
+
+  ./public/upload/test.txt
+
+Jesli sciezka jest bezpieczna, uruchamiane jest CreateAndWrite.
+W przeciwnym razie status wynosi 400.
+
+Po sukcesie ustawiane jest body:
+
+  201 Created
+  File saved successfully.
+
+Po bledzie ladowana jest strona bledu. Na koncu tworzone sa naglowki.
+
+
+8. CreateAndWrite()
+-------------------
+
+Funkcja rozdziela nazwe pliku na stem i extension.
+
+Dla:
+
+  test.txt
+
+otrzymujemy:
+
+  stem      = test
+  extension = .txt
+
+Pierwsza proba tworzy test.txt. Otwieranie odbywa sie przez:
+
+  open(path, O_CREAT | O_WRONLY | O_EXCL, 0644)
+
+O_EXCL jest wazne, bo zabrania nadpisania istniejacego pliku.
+
+Jesli nazwa juz istnieje, funkcja probuje kolejno:
+
+  test1.txt
+  test2.txt
+  test3.txt
+
+Jesli utworzenie pliku sie nie uda:
+
+  EACCES -> 403
+  ENOENT -> 404
+  inny   -> 500
+
+Body requestu jest zapisywane petla write. Petla jest potrzebna, bo jedno
+write nie musi zapisac wszystkich danych.
+
+Jesli zapis sie nie uda:
+
+  - plik jest zamykany,
+  - czesciowo zapisany plik jest usuwany,
+  - status wynosi 500.
+
+Po zapisaniu calosci plik jest zamykany, a status ustawia sie na 201.
+
+
+9. DELETE - DeleteMethod()
+--------------------------
+
+DeleteMethod tworzy sciezke na podstawie URI i globalnego root.
+
+Najpierw sprawdza isPathSafe. Niebezpieczna sciezka daje 400.
+
+Jesli plik nie istnieje pod zwykla sciezka, funkcja szuka go dodatkowo w:
+
+  ctx.Config.root + "/upload"
+
+Pozwala to usuwac pliki, ktore POST zapisal w upload.
+
+Nastepnie stat sprawdza plik:
+
+  ENOENT  -> 404
+  EACCES  -> 403
+  inny    -> 500
+
+Jesli sciezka wskazuje na katalog, usuwanie jest zabronione i zwracany
+jest 403.
+
+Dla zwyklego pliku wywolywane jest:
+
+  std::remove(fullPath.c_str())
+
+Po sukcesie:
+
+  status = 200
+  body = File deleted successfully.
+
+Po bledzie:
+
+  EACCES lub EPERM -> 403
+  ENOENT           -> 404
+  inny             -> 500
+
+Na koncu tworzone sa naglowki.
+
+
+10. errorPageGetter()
+---------------------
+
+Funkcja zapamietuje oryginalny kod bledu, np. 404.
+
+Nastepnie szuka w konfiguracji strony przypisanej do tego kodu. Jesli
+znajdzie taka strone, odczytuje ja przez OpenAndReadFile.
+
+Jesli nie ma strony skonfigurowanej dla danego kodu, uzywany jest:
+
+  ./root/defaultErrorPage.html
+
+OpenAndReadFile moze ustawic status 200, poniewaz poprawnie odczytala
+strone bledu. Dlatego po odczycie errorPageGetter przywraca oryginalny
+status, np. 404. Klient dostaje wiec strone HTML bledu, ale prawidlowy
+kod HTTP 404.
+
+
+11. CGI - isCgiRequest()
+------------------------
+
+CGI pozwala uruchomic zewnetrzny program jako czesc odpowiedzi HTTP.
+
+Przyklad:
+
+  GET /cgi-bin/test.py
+
+isCgiRequest szuka location z ustawionym cgi_ext. Jesli URI konczy sie
+tym rozszerzeniem, request zostaje rozpoznany jako CGI.
+
+Jesli konfiguracja nie znalazla rozszerzenia, .py jest traktowane jako
+domyslne rozszerzenie CGI.
+
+Funkcja ustala fizyczna sciezke skryptu. Najpierw uzywa ctx.resolved_path,
+a jesli go nie ma, uzywa RootPathJoin.
+
+Sciezka jest zamieniana na absolutna przez absolutePath.
+
+Interpreter jest wybierany w tej kolejnosci:
+
+  1. interpreter podany w konfiguracji location,
+  2. ./cgi_test, jesli jest wykonywalny,
+  3. ./cgi_tester, jesli jest wykonywalny,
+  4. /usr/bin/python3.
+
+
+12. ExecCgi()
+------------
+
+Najpierw stat sprawdza, czy skrypt istnieje. Brak skryptu daje 404.
+
+Jesli request ma body, np. POST, body jest zapisywane do:
+
+  /tmp/webserv_cgi_in_<client_fd>
+
+Ten plik bedzie pozniej standardowym wejsciem procesu CGI.
+
+Nastepnie tworzony jest pipe:
+
+  cgi_pipe_out[0] - odczyt przez serwer
+  cgi_pipe_out[1] - zapis przez CGI
+
+Koniec odczytujacy jest ustawiany jako non-blocking, aby serwer nie
+zawieszal sie przy chwilowym braku danych.
+
+fork tworzy dwa procesy:
+
+  - rodzica, czyli webserver,
+  - dziecko, czyli proces CGI.
+
+W procesie dziecka:
+
+  - katalog roboczy zmienia sie na katalog skryptu,
+  - stdin zostaje podlaczony do pliku tymczasowego albo /dev/null,
+  - stdout zostaje podlaczony do pipe,
+  - zamykane sa niepotrzebne deskryptory,
+  - budowane sa zmienne srodowiskowe CGI,
+  - wywolywane jest execve.
+
+execve zastepuje proces dziecka interpreterem i skryptem, np.:
+
+  /usr/bin/python3 /home/user/webserv/cgi-bin/test.py
+
+W procesie rodzica zamykany jest koniec zapisujacy pipe. Rodzic zapisuje
+PID CGI, ustawia flage isCgi, zapamietuje czas startu i czysci bufor
+cgi_raw_output.
+
+
+13. Zmienne srodowiskowe CGI
+----------------------------
+
+Do procesu CGI przekazywane sa miedzy innymi:
+
+  GATEWAY_INTERFACE=CGI/1.1
+  SERVER_PROTOCOL=HTTP/1.1
+  SERVER_SOFTWARE=webserv/1.0
+  REQUEST_METHOD=GET
+  QUERY_STRING=...
+  SCRIPT_NAME=/cgi-bin/test.py
+  SCRIPT_FILENAME=/absolute/path/test.py
+  PATH_INFO=/cgi-bin/test.py
+  REQUEST_URI=/cgi-bin/test.py
+  SERVER_NAME=...
+  SERVER_PORT=...
+  REDIRECT_STATUS=200
+  CONTENT_LENGTH=...
+
+Content-Type requestu jest przekazywany jako CONTENT_TYPE.
+
+Pozostale naglowki sa konwertowane do formatu CGI:
+
+  User-Agent: curl
+
+staje sie:
+
+  HTTP_USER_AGENT=curl
+
+Myślniki sa zamieniane na podkreslenia, a litery na wielkie.
+
+
+14. parseCgiOutput()
+--------------------
+
+CGI moze zwrocic:
+
+  Content-Type: text/html
+  Status: 200
+
+  <html>Hello</html>
+
+Funkcja szuka pustej linii oddzielajacej naglowki CGI od body. Obslugiwane
+sa oba warianty konca linii:
+
+  \r\n\r\n
+  \n\n
+
+Pierwsza czesc jest parsowana jako naglowki, druga trafia do
+ctx.response_body.
+
+Naglowek Status ustala kod odpowiedzi, np.:
+
+  Status: 404
+
+ustawi status 404.
+
+Naglowek Content-Type ustala typ MIME. Jesli CGI go nie zwroci, uzywane
+jest text/html.
+
+Na koncu budowane sa naglowki HTTP/1.1:
+
+  HTTP/1.1 200 OK
+  Content-Type: text/html
+  Content-Length: ...
+
+
+15. Przykladowy przeplyw GET
+----------------------------
+
+Request:
+
+  GET /index.html HTTP/1.1
+
+Kolejnosc:
+
+  ExecMethods
+    -> ClientContextRoute
+    -> sprawdzenie CGI: nie jest CGI
+    -> GetMethod
+    -> isPathSafe
+    -> FileCheck
+    -> OpenAndReadFile
+    -> BuildHeaders
+
+Wynik:
+
+  HTTP/1.0 200 OK
+  Content-Type: text/html
+  Content-Length: ...
+
+  zawartosc index.html
+
+
+16. Przykladowy przeplyw POST
+-----------------------------
+
+Request:
+
+  POST /upload/test.txt
+  body: hello
+
+Kolejnosc:
+
+  ExecMethods
+    -> ClientContextRoute
+    -> PostMethod
+    -> CreateAndWrite
+    -> utworzenie ./public/upload/test.txt
+    -> write body
+    -> status 201
+    -> BuildHeaders
+
+Jesli plik juz istnieje, wybierana jest kolejna wolna nazwa, np.
+test1.txt.
+
+
+17. Przykladowy przeplyw DELETE
+------------------------------
+
+Request:
+
+  DELETE /upload/test.txt
+
+Kolejnosc:
+
+  ExecMethods
+    -> ClientContextRoute
+    -> DeleteMethod
+    -> stat
+    -> sprawdzenie, czy to nie katalog
+    -> remove
+    -> status 200
+    -> BuildHeaders
+
+
+18. Przykladowy przeplyw CGI
+----------------------------
+
+Request:
+
+  GET /cgi-bin/test.py
+
+Kolejnosc:
+
+  ExecMethods
+    -> ClientContextRoute
+    -> wykrycie rozszerzenia .py
+    -> isCgiRequest
+    -> ustalenie script_path i interpretera
+    -> ExecCgi
+    -> pipe
+    -> fork
+    -> dup2 stdin/stdout
+    -> execve interpretera
+    -> odczyt wyniku CGI
+    -> parseCgiOutput
+
+
+19. Najwazniejsze funkcje systemowe
+-----------------------------------
+
+  stat()
+      Pobiera informacje o pliku albo katalogu.
+
+  access()
+      Sprawdza istnienie albo uprawnienia.
+
+  open()
+      Otwiera lub tworzy plik.
+
+  read()
+      Czyta dane z pliku.
+
+  write()
+      Zapisuje dane do pliku albo pipe.
+
+  remove()
+      Usuwa plik.
+
+  opendir(), readdir(), closedir()
+      Obsluguja czytanie zawartosci katalogu.
+
+  pipe()
+      Tworzy kanal komunikacji miedzy procesami.
+
+  fork()
+      Tworzy proces potomny.
+
+  dup2()
+      Przekierowuje stdin albo stdout.
+
+  execve()
+      Zastepuje proces uruchomionym programem CGI.
+
+
+20. Krotka odpowiedz na prezentacje
+-----------------------------------
+
+Serwer najpierw zapisuje request w ClientContext. ExecMethods uruchamia
+routing, ktory wybiera najdluzsze pasujace location, ustala root,
+sprawdza metode i wylicza fizyczna sciezke pliku. Jesli URI wskazuje na
+CGI, serwer tworzy proces potomny przez fork, przekierowuje jego
+standardowe wejscie i wyjscie przez dup2, a nastepnie uruchamia
+interpreter przez execve. Wynik CGI przechodzi przez pipe i jest
+parsowany przez parseCgiOutput.
+
+Jesli to zwykly request, ExecMethods wybiera GetMethod, PostMethod albo
+DeleteMethod. GET odczytuje plik lub tworzy listing katalogu. POST tworzy
+nowy plik i zapisuje do niego body, nie nadpisujac istniejacego pliku.
+DELETE usuwa plik, ale nie katalog. Wszystkie handlery ustalaja status i
+body, a BuildHeaders tworzy finalne naglowki HTTP.
+
+Najwazniejsze rozroznienie:
+
+  ctx.path
+      URI widziane przez klienta.
+
+  ctx.resolved_path
+      Sciezka pliku na dysku.
+
+To rozroznienie pozwala serwerowi jednoczesnie zachowac poprawne
+informacje dla CGI i poprawnie obslugiwac pliki lokalne.

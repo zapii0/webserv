@@ -84,7 +84,8 @@ Supported directives:
 | `client_max_body_size` | server | Maximum size (bytes) accepted for a request body |
 | `root` | server | Base directory used to resolve requested URLs |
 | `error_page` | server | Custom page served for a given error status code |
-| `allowed_methods` | location | HTTP methods accepted on this route |
+| `allowed_methods` | server | Default HTTP methods accepted when a location does not define its own |
+| `allowed_methods` | location | HTTP methods accepted on this route; overrides the server defaults |
 | `default` | location | Default file served when the requested resource is a directory |
 | `autoindex` | location | Enables/disables automatic directory listing |
 | `return` | location | HTTP redirection (status code + target URL) |
