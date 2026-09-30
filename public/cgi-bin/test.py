@@ -9,9 +9,9 @@ print("Content-Type: text/html\r\n\r\n", end="")
 print("<!DOCTYPE html><html><head><title>Wynik CGI</title></head>")
 print("<body style='font-family: Arial; background: #2d2d2d; color: #fff; padding: 20px;'>")
 
-print("<h1 style='color: #4CAF50;'>Skrypt CGI został poprawnie wykonany!</h1>")
+print("<h1 style='color: #4CAF50;'>Skrypt CGI zostal poprawnie wykonany!</h1>")
 
-print("<h2>Zmienne środowiskowe odczytane przez CGI:</h2><ul>")
+print("<h2>Zmienne srodowiskowe odczytane przez CGI:</h2><ul>")
 
 # Wypisywanie zmiennych, które przydzielił serwer C++ przed forkiem
 target_envs = ["REQUEST_METHOD", "QUERY_STRING", "PATH_INFO", "CONTENT_LENGTH", "CONTENT_TYPE", "SERVER_SOFTWARE"]
@@ -31,8 +31,8 @@ if method == "POST":
     if content_length > 0:
         # Odczytywanie danych przesyłanych przez pipe'y (STDIN_FILENO) z Twojego C++
         body = sys.stdin.read(content_length)
-        print("<h2>Otrzymane ciało (Body) zapytania POST:</h2>")
+        print("<h2>Otrzymane cialo (Body) zapytania POST:</h2>")
         print(f"<pre style='background: #111; padding: 10px;'>{body}</pre>")
 
-print("<br><a href='/' style='color: #4CAF50;'>Wróc do strony testowej</a>")
+print("<br><a href='/' style='color: #4CAF50;'>Wroc do strony testowej</a>")
 print("</body></html>")
