@@ -72,7 +72,7 @@ void ClientContextRoute(ClientContext *ctx) {
 
     std::string active_root = ctx->Config.root;
     std::string default_file = "";
-    std::vector<std::string> allowed_methods;
+    std::vector<std::string> allowed_methods = ctx->Config.allowed_methods;
 
     // 2. Jeśli znaleziono location, nadpisujemy domyślne zmienne
     if (matched_index != -1) {
@@ -88,7 +88,8 @@ void ClientContextRoute(ClientContext *ctx) {
             active_root = ctx->Config.locations[matched_index].root;
         }
         default_file = ctx->Config.locations[matched_index].default_file;
-        allowed_methods = ctx->Config.locations[matched_index].allowed_methods;
+        if (!ctx->Config.locations[matched_index].allowed_methods.empty())
+            allowed_methods = ctx->Config.locations[matched_index].allowed_methods;
         if (ctx->Config.locations[matched_index].client_max_body_size > 0)
             ctx->Config.client_max_body_size =
                 ctx->Config.locations[matched_index].client_max_body_size;

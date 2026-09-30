@@ -223,6 +223,29 @@ void Parser::parseServerBlock(std::ifstream &file, ServerConfig &server)
 				new_word.resize(new_word.size() - 1);
 			server.root = trim(new_word);
 		}
+		else if (word == "allowed_methods")
+		{
+			std::string new_str = space != std::string::npos ? trim(line.substr(space + 1)) : "";
+			while (!new_str.empty())
+			{
+				size_t next_space = new_str.find(' ');
+				std::string one_method;
+				if (next_space != std::string::npos)
+				{
+					one_method = new_str.substr(0, next_space);
+					new_str = trim(new_str.substr(next_space + 1));
+				}
+				else
+				{
+					one_method = new_str;
+					new_str.clear();
+				}
+				if (!one_method.empty() && one_method[one_method.size() - 1] == ';')
+					one_method.resize(one_method.size() - 1);
+				if (!one_method.empty())
+					server.allowed_methods.push_back(one_method);
+			}
+		}
 		else if (word == "error_page")
 		{
 			std::string new_word = line.substr(space + 1);

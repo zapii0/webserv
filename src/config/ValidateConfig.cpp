@@ -25,6 +25,13 @@ void Parser::validateConf(const std::vector<ServerConfig> &servers)
 		if (one_srv.root.empty())
 			throw std::runtime_error("Server root directory cannot be empty.");
 
+		for (size_t t = 0; t < one_srv.allowed_methods.size(); t++)
+		{
+			const std::string &one_method = one_srv.allowed_methods[t];
+			if (one_method != "GET" && one_method != "POST" && one_method != "DELETE")
+				throw std::runtime_error("Invalid HTTP method: '" + one_method + "'. Allowed: GET, POST, DELETE.");
+		}
+
 		for (size_t j = 0; j < one_srv.locations.size(); j++)
 		{
 			const LocationConfig &one_loc = one_srv.locations[j];
