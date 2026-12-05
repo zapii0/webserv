@@ -243,12 +243,6 @@ void    OpenAndReadFile(std::string full_path, ClientContext &ctx) {
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0)
     {
         ctx.response_body.append(buffer, bytes_read);
-        // if (g_debug)
-        // {
-        //     std::cout << "file: ";
-        //     std::cout.write(buffer, bytes_read);
-        //     std::cout << std::endl;
-        // }
     }
     close(fd);
 

@@ -38,7 +38,7 @@
 *.exe
 *.out
 *.app
-Webserv
+webserv
 
 # Build directories
 build/
@@ -68,3 +68,7 @@ vcpkg_installed/
 Testing/
 .cache/
 
+
+# runtime uploads
+public/upload/*
+!public/upload/.gitkeep

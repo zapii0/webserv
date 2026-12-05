@@ -5,8 +5,6 @@ void DebugClientContext(const ClientContext *ctx);
 
 void ExecMethods(ClientContext &ctx) {
     ClientContextRoute(&ctx);
-    // if (g_debug)
-    //     DebugClientContext(&ctx); // Wywołanie funkcji debugującej
     if (ctx.status_code == 301) {
         BuildHeaders(ctx, ctx.path);
         return;
